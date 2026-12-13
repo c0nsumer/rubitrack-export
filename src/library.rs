@@ -156,7 +156,7 @@ impl Library {
                 let coordinate = point.get("coordinate")?;
                 let lat = coordinate.get("latitude")?.as_f64()?;
                 let lon = coordinate.get("longitude")?.as_f64()?;
-                // Hotpot rejects a file with a position that's out of range.
+                // Induction rejects a file with a position that's out of range.
                 if !(lat.abs() <= 90.0 && lon.abs() <= 180.0) {
                     return None;
                 }

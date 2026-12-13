@@ -1,10 +1,10 @@
-# rubitrack-to-hotpot
+# rubitrack-to-induction
 
-rubitrack-to-hotpot exports a rubiTrack library as one GPX file per activity plus a CSV of metadata. That's the form [hotpot](https://github.com/erik/hotpot) (a heatmap tile server) takes with `hotpot import --join`.
+rubitrack-to-induction exports a rubiTrack library as one GPX file per activity plus a CSV of metadata. That's the form [induction](https://github.com/c0nsumer/induction) (a personal activity heatmap server, forked from [erik/hotpot](https://github.com/erik/hotpot)) takes with `induction import --join`.
 
 - It reads the library directly, so rubiTrack doesn't need to be running (or even installed).
 - Each activity with a GPS track becomes its own GPX file, named by its rubiTrack UUID.
-- The activity type, equipment, location, route, and tags become properties which hotpot can filter on.
+- The activity type, equipment, location, route, and tags become properties which induction can filter on.
 - A second run writes only what's new or was edited in rubiTrack.
 - It only reads the library, and never writes to it.
 
@@ -18,7 +18,7 @@ You'll need a Rust toolchain (1.88 or newer). From a checkout of this repository
 cargo install --path .
 ```
 
-That builds the tool and puts `rubitrack-to-hotpot` in `~/.cargo/bin`, which rustup adds to your `PATH`.
+That builds the tool and puts `rubitrack-to-induction` in `~/.cargo/bin`, which rustup adds to your `PATH`.
 
 If you'd rather not install it, build it in place:
 
@@ -26,14 +26,14 @@ If you'd rather not install it, build it in place:
 cargo build --release
 ```
 
-The binary is then `target/release/rubitrack-to-hotpot`.
+The binary is then `target/release/rubitrack-to-induction`.
 
-Either way it doesn't need rubiTrack or hotpot, so it runs on whatever machine the library (or a copy of it) is on.
+Either way it doesn't need rubiTrack or induction, so it runs on whatever machine the library (or a copy of it) is on.
 
 ## Running
 
 ```
-rubitrack-to-hotpot <LIBRARY> <OUTPUT>
+rubitrack-to-induction <LIBRARY> <OUTPUT>
 ```
 
 - LIBRARY: the rubiTrack library, eg: `Name.rubitrack6` (It's a bundle, so Finder shows it as a single file, but it's a directory.)
@@ -43,29 +43,29 @@ rubitrack-to-hotpot <LIBRARY> <OUTPUT>
 
 Running this while rubiTrack has the library open is untested, so quit rubiTrack first or point it at a copy.
 
-When it finishes it prints a count of what it did, the activity types it found, and the `hotpot import` command to run next:
+When it finishes it prints a count of what it did, the activity types it found, and the `induction import` command to run next:
 
 ```
-hotpot import /path/to/output --join /path/to/output/activities.csv
+induction import /path/to/output --join /path/to/output/activities.csv
 ```
 
-Keep the output directory in one place. Hotpot identifies an imported file by its absolute path, so if the directory moves, everything in it imports again as new.
+Keep the output directory in one place. Induction identifies an imported file by its absolute path, so if the directory moves, everything in it imports again as new.
 
 ## What gets written
 
 Every activity which has a track with at least one position becomes `<UUID>.gpx`, with one track and one segment:
 
-- `creator` (on `<gpx>`): the tool's name and version, eg: `rubitrack-to-hotpot 0.1.0`
+- `creator` (on `<gpx>`): the tool's name and version, eg: `rubitrack-to-induction 0.1.0`
 - `<name>`: the activity's location (rubiTrack has no separate title field.)
 - `<desc>`: the activity's notes
 - `<type>`: the display name of the activity type
 - Each point: latitude, longitude, elevation, and time (The elevation is rubiTrack's corrected altitude, and the time is UTC.)
 
-Points without a position are left out. Heart rate, cadence, and power aren't written, as hotpot doesn't use them.
+Points without a position are left out. Heart rate, cadence, and power aren't written, as induction doesn't use them.
 
 `activities.csv` has one row per GPX file:
 
-- `filename`: the GPX file (Relative to the CSV, which is what hotpot expects.)
+- `filename`: the GPX file (Relative to the CSV, which is what induction expects.)
 - `rubitrack_id`: the activity's UUID
 - `activity_type`: the display name of the activity type
 - `equipment`: the names of the equipment items, joined with ", " (An activity can have several.)
@@ -73,7 +73,7 @@ Points without a position are left out. Heart rate, cadence, and power aren't wr
 - `route`: the route name
 - `tags`: the tags, joined with ", "
 
-Each column other than `filename` becomes a property in hotpot. So after import a filter like `equipment like "%Trail bike%"` or `route = "Loop"` works.
+Each column other than `filename` becomes a property in induction. So after import a filter like `equipment like "%Trail bike%"` or `route = "Loop"` works.
 
 Two kinds of activity are skipped and counted: those with no track at all (eg: entered by hand), and those whose track has no positions (eg: indoor rides).
 
@@ -81,9 +81,9 @@ Two kinds of activity are skipped and counted: those with no track at all (eg: e
 
 The type names are rubiTrack's display names, unchanged.
 
-If your hotpot normalizes activity types on import, it maps the names it knows (eg: `Biking` becomes `cycling`, `Walking/Hiking` becomes `walking`) and keeps the original in `source_activity_type`. A name it doesn't know, like a custom `Dog Walking` type, passes through as it is.
+Induction normalizes activity types on import. It maps the names it knows (eg: `Biking` becomes `cycling`, `Walking/Hiking` becomes `walking`) and keeps the original in `source_activity_type`. A name it doesn't know, like a custom `Dog Walking` type, passes through as it is.
 
-Hotpot skips a GPX file whose `<type>` starts with `Virtual`, unless you give it `import --keep-virtual`. So a rubiTrack type named `Virtual Ride` is exported, but hotpot doesn't import it by default.
+Induction skips a GPX file whose `<type>` starts with `Virtual`, unless you give it `import --keep-virtual`. So a rubiTrack type named `Virtual Ride` is exported, but induction doesn't import it by default.
 
 ## Running it again
 
@@ -107,22 +107,22 @@ With `--force` that check is skipped: every track is read and every GPX file is 
 
 To write a single activity again, delete its GPX file and run the tool without `--force`.
 
-`--force` changes nothing in hotpot. Hotpot skips a file it has already imported, so files written again only reach it after `hotpot import --reset`.
+`--force` changes nothing in induction. Induction skips a file it has already imported, so files written again only reach it after `induction import --reset`.
 
 ## What a second run can't fix
 
-There are two cases the tool reports but can't fix on the hotpot side:
+There are two cases the tool reports but can't fix on the induction side:
 
-- An activity edited in rubiTrack after it was imported: the GPX file and its CSV row are written again, but hotpot skips a file it has already imported. It keeps its old copy and the old properties.
-- An activity deleted from rubiTrack: its GPX file is still in the output directory, and still in hotpot. Nothing is removed, with or without `--force`.
+- An activity edited in rubiTrack after it was imported: the GPX file and its CSV row are written again, but induction skips a file it has already imported. It keeps its old copy and the old properties.
+- An activity deleted from rubiTrack: its GPX file is still in the output directory, and still in induction. Nothing is removed, with or without `--force`.
 
-The run lists the files in both cases. The only way to bring hotpot fully back in line is `hotpot import --reset` followed by a full import.
+The run lists the files in both cases. The only way to bring induction fully back in line is `induction import --reset` followed by a full import.
 
 ## Supported versions
 
 Tested as of 2026-Dec-12, against one library of each version:
 
-- rubiTrack 6 (`.rubitrack6`): ~5000 activities, exported without errors. rubiTrack's own GPX export of the same library was then imported into hotpot alongside, and all 3947 tracks hotpot read from it matched an exported activity by content hash.
+- rubiTrack 6 (`.rubitrack6`): ~5000 activities, exported without errors. rubiTrack's own GPX export of the same library was then imported into induction alongside, and all 3947 tracks induction read from it matched an exported activity by content hash.
 - rubiTrack 5 (`.rubitrack5`): the same layout as 6. ~2500 activities, exported without errors.
 - rubiTrack 4 (`.rubitrack4`): the same layout as 6. ~1500 activities, exported without errors.
 - rubiTrack 3 (`.rubitrack3`): not supported. It keeps every activity record in one file, and the tool stops with an error saying so.
@@ -139,12 +139,12 @@ The tests build small synthetic libraries in a temporary directory. No real acti
 
 There are two Python scripts in `tools/`, both standard-library only:
 
-- `make_test_library.py`: writes a larger synthetic library with Python's `plistlib` (Handy for trying a whole run, and an import into a scratch hotpot database, by hand.)
+- `make_test_library.py`: writes a larger synthetic library with Python's `plistlib` (Handy for trying a whole run, and an import into a scratch induction database, by hand.)
 - `rubitrack_decode.py`: the original Python reader for the format (Kept for poking at a library when something looks off.)
 
 ## Why
 
-I keep my ride history in rubiTrack, and I wanted all of it in hotpot with the activity type and equipment as things I can filter on.
+I keep my ride history in rubiTrack, and I wanted all of it in induction with the activity type and equipment as things I can filter on.
 
 rubiTrack's own GPX export gets the tracks across, but it's a pain: one export per activity type, done by hand, which for my library made five files of up to ~6.7GB each. And it leaves out the equipment, the tags, and the activity's UUID. So this reads the library instead.
 

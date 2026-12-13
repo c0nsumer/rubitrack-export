@@ -5,9 +5,9 @@ use std::process::ExitCode;
 
 use anyhow::Result;
 use clap::Parser;
-use rubitrack_to_hotpot::convert::{self, CSV_NAME, Options};
+use rubitrack_to_induction::convert::{self, CSV_NAME, Options};
 
-/// Export a rubiTrack library (version 4, 5, or 6) as GPX files and a metadata CSV for hotpot.
+/// Export a rubiTrack library (version 4, 5, or 6) as GPX files and a metadata CSV for induction.
 ///
 /// Every activity with a GPS track becomes OUTPUT/<UUID>.gpx, and
 /// OUTPUT/activities.csv carries the activity type, equipment, location,
@@ -19,7 +19,7 @@ struct Args {
     /// The rubiTrack library, eg: Name.rubitrack6
     library: PathBuf,
 
-    /// Directory to write into. Hotpot identifies an imported file by its
+    /// Directory to write into. Induction identifies an imported file by its
     /// absolute path, so keep this in one place.
     output: PathBuf,
 
@@ -55,7 +55,7 @@ fn main() -> Result<ExitCode> {
     }
     if !report.updated.is_empty() {
         let _ = writeln!(out, 
-            "\nWritten again. Hotpot skips a file it has already imported, so it keeps its \
+            "\nWritten again. Induction skips a file it has already imported, so it keeps its \
              old copy of these and their old properties:"
         );
         for id in &report.updated {
@@ -78,7 +78,7 @@ fn main() -> Result<ExitCode> {
     let dir = args.output.canonicalize().unwrap_or(args.output);
     let _ = writeln!(out, "\nTo import:");
     let _ = writeln!(out, 
-        "  hotpot import {} --join {}",
+        "  induction import {} --join {}",
         shell_quote(&dir.display().to_string()),
         shell_quote(&dir.join(CSV_NAME).display().to_string())
     );

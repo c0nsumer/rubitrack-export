@@ -7,7 +7,7 @@ use crate::library::{Activity, Point};
 /// Write the activity. `points` must not be empty.
 ///
 /// rubiTrack's own GPX export writes one `<trkseg>` per activity and
-/// positions to 8 decimal places. This does the same, so that hotpot's
+/// positions to 8 decimal places. This does the same, so that induction's
 /// content hash of a file from here equals that of the same activity
 /// exported by rubiTrack.
 pub fn write(out: &mut impl Write, activity: &Activity, points: &[Point]) -> io::Result<()> {
@@ -16,7 +16,7 @@ pub fn write(out: &mut impl Write, activity: &Activity, points: &[Point]) -> io:
     // GPX version.)
     writeln!(
         out,
-        r#"<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="rubitrack-to-hotpot {}">"#,
+        r#"<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="rubitrack-to-induction {}">"#,
         env!("CARGO_PKG_VERSION")
     )?;
     writeln!(out, "<trk>")?;
@@ -124,7 +124,7 @@ mod tests {
         let mut out = Vec::new();
         write(&mut out, &activity, &points).unwrap();
         let expected = r#"<?xml version="1.0" encoding="UTF-8"?>
-<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="rubitrack-to-hotpot VERSION">
+<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="rubitrack-to-induction VERSION">
 <trk>
 <name>A &lt;b&gt; &amp; c</name>
 <desc>two

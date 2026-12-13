@@ -11,7 +11,7 @@ use anyhow::{Context, Result};
 use crate::gpx;
 use crate::library::{Activity, Library};
 
-/// Name of the metadata file, for `hotpot import --join`.
+/// Name of the metadata file, for `induction import --join`.
 pub const CSV_NAME: &str = "activities.csv";
 
 /// Separates the names in a cell holding several (equipment, tags).
@@ -177,9 +177,9 @@ fn export(library: &Library, id: &str, out: &Path, force: bool) -> Result<(Activ
     Ok((activity, outcome))
 }
 
-/// A CSV cell which hotpot will read back as this exact string.
+/// A CSV cell which induction will read back as this exact string.
 ///
-/// Hotpot stores a cell which parses as JSON as that JSON value: a location
+/// Induction stores a cell which parses as JSON as that JSON value: a location
 /// named `2024` would become a number, and one named `null` would vanish.
 /// Such a value is written as a JSON string instead, which parses back to
 /// the text. Anything else is written as it is.
@@ -294,7 +294,7 @@ mod tests {
                     "Biking",
                     "Trail bike, Helmet",
                     "Harbor, north \"loop\"",
-                    // Would otherwise reach hotpot as the number 2024.
+                    // Would otherwise reach induction as the number 2024.
                     "\"2024\"",
                     "wet, night"
                 ],
@@ -391,7 +391,7 @@ mod tests {
     }
 
     #[test]
-    fn cells_survive_hotpots_json_parsing() {
+    fn cells_survive_inductions_json_parsing() {
         for plain in ["Trail bike", "wet, night", "12 Mile Rd", "Dog Walking", "", "-"] {
             assert_eq!(cell(plain), plain);
         }
