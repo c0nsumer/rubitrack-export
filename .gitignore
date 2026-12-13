@@ -1,0 +1,15 @@
+/target
+
+# Personal location data never goes in the repository.
+*.rubitrack6
+*.gpx
+*.fit
+*.tcx
+*.gz
+activities.csv
+/private
+/out
+/data
+
+__pycache__/
+*.pyc
