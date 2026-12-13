@@ -152,7 +152,19 @@ pub fn write_activity(library: &Path, act: &Act) {
         ("numberOfTrackPoints", int(act.track.as_ref().map_or(0, |t| t.len() as i64))),
         ("usesTrackWrappers", Value::Boolean(true)),
         ("ndistance", Value::Real(1234.5)),
+        ("nrawDistance", Value::Real(1300.0)),
+        ("nduration", Value::Real(100.0)),
+        ("nrawDuration", Value::Real(120.0)),
+        ("ndescent", Value::Real(-5.25)),
+        ("naverageHeartrate", int(140)),
+        ("naveragePower", int(0)),
     ];
+    fields.push(("timeZoneName", a.string("Europe/Zurich")));
+    let weather = a.object("RubiWeatherData", vec![("temperature", Value::Real(21.5)), ("windSpeed", null())]);
+    fields.push(("weatherData", weather));
+    let lap = a.object("LapMetrics", vec![("lapNumber", int(1)), ("trackStartIndex", int(0)), ("ndistance", Value::Real(600.0))]);
+    let laps = a.array(vec![lap]);
+    fields.push(("laps", laps));
     fields.push(("uniqueId", a.string(act.id)));
     fields.push(("activityTypeId", a.string(act.type_id)));
     fields.push(("date", a.date(act.date)));
@@ -185,7 +197,7 @@ pub fn write_activity(library: &Path, act: &Act) {
             let time = a.date(pt.seconds);
             a.object(
                 "TrackPoint",
-                vec![("timeStamp", time), ("coordinate", coordinate), ("pointFlags", int(0)), ("nheartrate", int(140))],
+                vec![("timeStamp", time), ("coordinate", coordinate), ("pointFlags", int(0)), ("nheartrate", int(140)), ("npower", int(200)), ("temperature", Value::Real(21.5))],
             )
         })
         .collect();

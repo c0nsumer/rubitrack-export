@@ -1,15 +1,17 @@
 # rubitrack-export
 
-rubitrack-export exports a rubiTrack library as one GPX file per activity plus a CSV of metadata. That's the form [induction](https://github.com/c0nsumer/induction) (a personal activity heatmap server, forked from [erik/hotpot](https://github.com/erik/hotpot)) takes with `induction import --join`.
+rubitrack-export exports a rubiTrack library as one track file per activity (GPX or TCX), with each activity's metadata as JSON and a CSV of all of them.
 
 - It reads the library directly, so rubiTrack doesn't need to be running (or even installed).
-- Each activity with a GPS track becomes its own GPX file, named by its rubiTrack UUID.
-- The activity type, equipment, location, route, and tags become properties which induction can filter on.
+- Every activity is exported, named by its rubiTrack UUID: those with a GPS track, those recorded indoors, and those entered by hand.
+- Track files carry heart rate, cadence, power, and temperature along with the positions.
+- The metadata has the activity type, equipment, tags, route, summary numbers, laps, and weather.
 - A second run writes only what's new or was edited in rubiTrack.
-- With `--prune`, the GPX file of an activity deleted from rubiTrack is removed.
+- With `--prune`, the files of an activity deleted from rubiTrack are removed.
+- With `--induction`, it also writes the CSV which [induction](https://github.com/c0nsumer/induction) (a personal activity heatmap server) takes with `induction import --join`.
 - It only reads the library, and never writes to it.
 
-As of 2026-Dec-12 it reads rubiTrack 4, 5, and 6 libraries. rubiTrack 3 isn't supported.
+As of 2026-Dec-13 it reads rubiTrack 4, 5, and 6 libraries. rubiTrack 3 isn't supported.
 
 ## Installing
 
@@ -29,7 +31,7 @@ cargo build --release
 
 The binary is then `target/release/rubitrack-export`.
 
-Either way it doesn't need rubiTrack or induction, so it runs on whatever machine the library (or a copy of it) is on.
+Either way it doesn't need rubiTrack, so it runs on whatever machine the library (or a copy of it) is on.
 
 ## Running
 
@@ -39,108 +41,162 @@ rubitrack-export <LIBRARY> <OUTPUT>
 
 - LIBRARY: the rubiTrack library, eg: `Name.rubitrack6` (It's a bundle, so Finder shows it as a single file, but it's a directory.)
 - OUTPUT: the directory to write into (It's created if it doesn't exist.)
-- `--force`: write every GPX file again (Without it, files which are up to date are left alone. See "Running it again".)
-- `--prune`: delete the GPX files of activities which are no longer exported (Without it, they're listed and left alone. See "Activities deleted from rubiTrack".)
+- `--force`: write every track file again (Without it, files which are up to date are left alone. See "Running it again".)
+- `--prune`: delete the files of activities which are no longer in the library (Without it, they're listed and left alone. See "Activities deleted from rubiTrack".)
+- `--induction`: also write `induction.csv` and print the import command (See "Importing into induction".)
 - `--version`: print the tool's version and exit
 
 Running this while rubiTrack has the library open is untested, so quit rubiTrack first or point it at a copy.
 
-When it finishes it prints a count of what it did, the activity types it found, and the `induction import` command to run next:
-
-```
-induction import /path/to/output --join /path/to/output/activities.csv
-```
-
-Keep the output directory in one place. Induction identifies an imported file by its absolute path. If the directory moves, induction reads every file again and counts each as a duplicate of the copy it already has, so nothing is stored twice, but its activities stay under the old paths. After a move, `induction import --reset` followed by a full import is the clean way to bring it back in line.
+When it finishes it prints a count of what it did and the activity types it found.
 
 ## What gets written
 
-Every activity which has a track with at least one position becomes `<UUID>.gpx`, with one track and one segment:
+Each activity gets up to two files, both named by its UUID, and a row in `activities.csv`:
 
-- `creator` (on `<gpx>`): the tool's name and version, eg: `rubitrack-export 0.1.0`
+- `<UUID>.json`: the metadata (Every activity has one.)
+- `<UUID>.gpx`: the track, if any of its points has a position
+- `<UUID>.tcx`: the track, if it has points but none has a position (eg: an indoor ride)
+
+An activity with no track at all (eg: entered by hand) has the JSON file only.
+
+Everything is in SI units, as the library has it: metres, seconds, metres per second, watts, joules, and °C. Times are UTC.
+
+## GPX files
+
+A GPX file has one track with one segment:
+
+- `creator` (on `<gpx>`): the tool's name and version, eg: `rubitrack-export 0.2.0`
 - `<name>`: the activity's location (rubiTrack has no separate title field.)
 - `<desc>`: the activity's notes
 - `<type>`: the display name of the activity type
-- Each point: latitude, longitude, elevation, and time (The elevation is rubiTrack's corrected altitude, and the time is UTC.)
+- Each point: latitude, longitude, elevation, and time (The elevation is rubiTrack's corrected altitude.)
+- Each point's `<extensions>`: heart rate, cadence, and temperature in Garmin's TrackPointExtension (`gpxtpx:hr`, `gpxtpx:cad`, `gpxtpx:atemp`), and power in `<power>`
 
-Points without a position are left out. Heart rate, cadence, and power aren't written, as induction doesn't use them.
+A channel is only written for the points which have it. Points without a position are left out of a GPX file.
 
-`activities.csv` has one row per GPX file:
+## TCX files
+
+A TCX file holds an activity whose track has no positions, which GPX can't. It has one `<Lap>` with every point which has a time:
+
+- `Sport`: `Biking`, `Running`, or `Other`, picked from the name of the activity type (TCX only has those three. The real name is in the JSON.)
+- The lap: elapsed time, distance, calories, and the heart rate and cadence averages
+- Each point: time, distance, heart rate, cadence, and (in Garmin's ActivityExtension) speed and power
+- `<Notes>`: the activity's notes
+
+rubiTrack's own laps aren't written into the TCX file. They're in the JSON.
+
+## Metadata
+
+`<UUID>.json` is one object. A value the library doesn't have is left out, not written as null.
+
+- `id`: the activity's UUID
+- `track_file`: the name of the GPX or TCX file (Left out if there's no track file.)
+- `start_time`, `modified_time`: RFC 3339, in UTC
+- `time_zone`: the IANA name of the time zone the activity was recorded in, eg: `America/Detroit`
+- `activity_type`, `location`, `route`, `notes`: as text
+- `equipment`, `tags`: lists of names (An activity can have several of each.)
+- `city`, `region`, `country_code`: where the activity started, as rubiTrack looked it up
+- `distance_m`, `raw_distance_m`, `moving_time_s`, `elapsed_time_s`, `ascent_m`, `descent_m`
+- `average_speed_mps`, `max_speed_mps`
+- `average_heart_rate_bpm`, `max_heart_rate_bpm`, `average_cadence_rpm`, `max_cadence_rpm`
+- `average_power_w`, `max_power_w`, `energy_j`, `calories_kcal`
+- `trimp`, `respiration_rate_brpm`
+- `weather`: `condition`, `temperature_c`, `humidity_percent`, `wind_speed_mps`, `wind_gust_mps`, `wind_angle_deg`, and `uv_index`
+- `laps`: a list, each with `number`, `track_start_index`, `track_end_index`, and the same summary numbers as the activity
+
+`activities.csv` has one row per activity, with the same values in columns: `id`, `track_file`, `metadata_file`, the text fields, the summary numbers, the weather (as `weather_condition`, `weather_temperature_c`, and so on), and `notes` last. Equipment and tags are joined with ", ". The laps aren't in the CSV.
+
+A few of these names are my reading of the library rather than something the vendor documents. See "What's still a guess".
+
+## Running it again
+
+The output directory is the record of what has been exported. There's no state file or database. For each activity the tool looks for its track file there:
+
+- If there's no track file, the track is read and the file is written. The run counts it as "written".
+- If the track file is at least as new as the activity's last edit in rubiTrack, it's left alone, and the track isn't read. The run counts it as "already up to date".
+- If the track file is older than the activity's last edit, it's written again. The run counts it as "written again".
+
+The comparison is the track file's modification time against the activity's `modifiedDate`. It looks at dates only, not at what's in the file.
+
+So a second run writes only the new and edited activities, and takes a fraction of the time of the first. Every activity record is still read on every run. A JSON file is written only if what's in it would change, and the CSV is rewritten in full each time.
+
+That means the metadata follows changes which don't touch an activity's record. If an equipment item is renamed in rubiTrack, the next run updates the JSON file and CSV row of every activity which used it, and writes no track file.
+
+## When to use --force
+
+With `--force` the date check is skipped: every track is read and every track file is written again, which takes as long as the first run. You'll want it in these cases:
+
+- After upgrading to a version of this tool which writes track files differently (The old files look up to date, as only dates are compared.)
+- After a track file was damaged or edited by hand (The edit makes the file newer than the activity, so it would never be replaced.)
+- If the modification times in the output directory can't be trusted, eg: after restoring it from a backup
+
+To write a single activity again, delete its track file and run the tool without `--force`.
+
+## Activities deleted from rubiTrack
+
+When an activity is deleted from rubiTrack, its files are still in the output directory, and it no longer has a row in the CSV. The same goes for a track file whose activity lost its track in an edit. Each run lists these files.
+
+With `--prune` the run also deletes them. There are two limits on that, as deleting the wrong file would be a pain:
+
+- If any activity failed in the run, nothing is deleted. (A record which can't be read isn't a deleted activity, and the run can't always tell which files were its.)
+- Only a file named `<UUID>.gpx`, `<UUID>.tcx`, or `<UUID>.json` is looked at. Anything else in the output directory isn't this tool's, so it's neither listed nor deleted.
+
+## Importing into induction
+
+With `--induction` the run also writes `induction.csv`, and ends by printing the command to import with:
+
+```
+induction import /path/to/output --join /path/to/output/induction.csv
+```
+
+`induction.csv` has one row per GPX file. Induction draws tracks, so activities without positions aren't in it.
 
 - `filename`: the GPX file (Relative to the CSV, which is what induction expects.)
 - `rubitrack_id`: the activity's UUID
 - `activity_type`: the display name of the activity type
-- `equipment`: the names of the equipment items, joined with ", " (An activity can have several.)
+- `equipment`: the names of the equipment items, joined with ", "
 - `location`: the activity's location
 - `route`: the route name
 - `tags`: the tags, joined with ", "
 
 Each column other than `filename` becomes a property in induction. So after import a filter like `equipment like "%Trail bike%"` or `route = "Loop"` works.
 
-Two kinds of activity are skipped and counted: those with no track at all (eg: entered by hand), and those whose track has no positions (eg: indoor rides).
-
-## Activity types
-
-The type names are rubiTrack's display names, unchanged.
-
 Induction normalizes activity types on import. It maps the names it knows (eg: `Biking` becomes `cycling`, `Walking/Hiking` becomes `walking`) and keeps the original in `source_activity_type`. A name it doesn't know, like a custom `Dog Walking` type, passes through as it is.
 
 Induction skips a GPX file whose `<type>` starts with `Virtual`, unless you give it `import --keep-virtual`. So a rubiTrack type named `Virtual Ride` is exported, but induction doesn't import it by default.
 
-## Running it again
+Keep the output directory in one place. Induction identifies an imported file by its absolute path. If the directory moves, induction reads every file again and counts each as a duplicate of the copy it already has, so nothing is stored twice, but its activities stay under the old paths. After a move, `induction import --reset` followed by a full import is the clean way to bring it back in line.
 
-The output directory is the record of what has been exported. There's no state file or database. For each activity the tool looks for `<UUID>.gpx` there:
+## What a second run can't fix in induction
 
-- If there's no GPX file, the track is read and the file is written. The run counts it as "written".
-- If the GPX file is at least as new as the activity's last edit in rubiTrack, it's left alone, and the track isn't read. The run counts it as "already up to date".
-- If the GPX file is older than the activity's last edit, it's written again. The run counts it as "written again".
+As of 2026-Dec-13 there are two cases this tool reports but can't fix on the induction side:
 
-The comparison is the GPX file's modification time against the activity's `modifiedDate`. It looks at dates only, not at what's in the file.
-
-So a second run writes only the new and edited activities, and takes a fraction of the time of the first. Every activity record is still read on every run, and the CSV is rewritten in full each time (both are small).
-
-## When to use --force
-
-With `--force` that check is skipped: every track is read and every GPX file is written again, which takes as long as the first run. You'll want it in these cases:
-
-- After upgrading to a version of this tool which writes GPX files differently (The old files look up to date, as only dates are compared.)
-- After a GPX file was damaged or edited by hand (The edit makes the file newer than the activity, so it would never be replaced.)
-- If the modification times in the output directory can't be trusted, eg: after restoring it from a backup
-
-To write a single activity again, delete its GPX file and run the tool without `--force`.
-
-`--force` changes nothing in induction. Induction skips a file it has already imported, so files written again only reach it after `induction import --reset`.
-
-## Activities deleted from rubiTrack
-
-When an activity is deleted from rubiTrack, its GPX file is still in the output directory, and it no longer has a row in the CSV. The same goes for an activity whose track lost its coordinates in an edit. Each run lists these files.
-
-With `--prune` the run also deletes them. There are two limits on that, as deleting the wrong file would be a pain:
-
-- If any activity failed in the run, nothing is deleted. (A record which can't be read isn't a deleted activity, and the run can't always tell which file was its.)
-- Only a file named `<UUID>.gpx` is deleted. Any other `.gpx` file in the output directory isn't one this tool wrote, so it's listed and left alone.
-
-`--prune` removes files from the output directory only. It changes nothing in induction.
-
-## What a second run can't fix
-
-There are two cases the tool reports but can't fix on the induction side:
-
-- An activity edited in rubiTrack after it was imported: the GPX file and its CSV row are written again, but induction skips a file it has already imported. It keeps its old copy and the old properties.
+- An activity edited in rubiTrack after it was imported: the GPX file and its CSV row are written again, but induction skips a file it has already imported. It keeps its old copy and the old properties. The same goes for `--force`.
 - An activity deleted from rubiTrack: it's still in induction, whether or not `--prune` removed its GPX file.
 
 The run lists the files in both cases. The only way to bring induction fully back in line is `induction import --reset` followed by a full import.
 
 ## Supported versions
 
-Tested as of 2026-Dec-12, against one library of each version:
+Tested as of 2026-Dec-13, against one library of each version:
 
-- rubiTrack 6 (`.rubitrack6`): ~5000 activities, exported without errors. rubiTrack's own GPX export of the same library was then imported into induction alongside, and all 3947 tracks induction read from it matched an exported activity by content hash.
+- rubiTrack 6 (`.rubitrack6`): ~5000 activities, exported without errors.
 - rubiTrack 5 (`.rubitrack5`): the same layout as 6. ~2500 activities, exported without errors.
 - rubiTrack 4 (`.rubitrack4`): the same layout as 6. ~1500 activities, exported without errors.
 - rubiTrack 3 (`.rubitrack3`): not supported. It keeps every activity record in one file, and the tool stops with an error saying so.
 
 The library format isn't documented by the vendor. What's known about it is in [docs/rubitrack-library-format.md](docs/rubitrack-library-format.md), including which parts are still guesses.
+
+## What's still a guess
+
+Some of what's exported rests on my reading of the library, and hasn't been checked against what rubiTrack itself displays:
+
+- `moving_time_s` and `elapsed_time_s`: the library has `nduration` and `nrawDuration`. I believe the first is moving time and the second elapsed time.
+- `distance_m` and `raw_distance_m`: the library's `ndistance` and `nrawDistance`. The raw value seems to be the distance before pauses are taken out.
+- `wind_speed_mps` and `wind_gust_mps`: the unit isn't recorded. The values convert to round numbers of km/h, which is why I believe they're m/s.
+
+A few things the library has aren't exported yet, as I don't know what they mean well enough to name them: the training stress and intensity numbers, heart rate variability, pedal balance, and the best efforts.
 
 ## Development
 
@@ -152,14 +208,16 @@ The tests build small synthetic libraries in a temporary directory. No real acti
 
 There are two Python scripts in `tools/`, both standard-library only:
 
-- `make_test_library.py`: writes a larger synthetic library with Python's `plistlib` (Handy for trying a whole run, and an import into a scratch induction database, by hand.)
+- `make_test_library.py`: writes a larger synthetic library with Python's `plistlib` (Handy for trying a whole run by hand.)
 - `rubitrack_decode.py`: the original Python reader for the format (Kept for poking at a library when something looks off.)
 
 ## Why
 
-I keep my ride history in rubiTrack, and I wanted all of it in induction with the activity type and equipment as things I can filter on.
+I keep my ride history in rubiTrack, and I wanted all of it out in files that other things can read, with the activity type and equipment along with the tracks.
 
 rubiTrack's own GPX export gets the tracks across, but it's a pain: one export per activity type, done by hand, which for my library made five files of up to ~6.7GB each. And it leaves out the equipment, the tags, and the activity's UUID. So this reads the library instead.
+
+It started as an exporter for induction only, which is why that has its own flag.
 
 This is AI-assisted development -- the code, the tests, and most of this README were written with Claude Code, and the library format was worked out the same way.
 

@@ -5,13 +5,14 @@ use std::process::ExitCode;
 
 use anyhow::Result;
 use clap::Parser;
-use rubitrack_export::convert::{self, CSV_NAME, Options};
+use rubitrack_export::convert::{self, INDUCTION_CSV_NAME, Options};
 
-/// Export a rubiTrack library (version 4, 5, or 6) as GPX files and a metadata CSV for induction.
+/// Export a rubiTrack library (version 4, 5, or 6) as track files and metadata.
 ///
-/// Every activity with a GPS track becomes OUTPUT/<UUID>.gpx, and
-/// OUTPUT/activities.csv carries the activity type, equipment, location,
-/// route, and tags. A second run writes only what's new or was edited in
+/// Every activity gets OUTPUT/<UUID>.json with its metadata. One with a GPS
+/// track also gets OUTPUT/<UUID>.gpx, and one with a track but no positions
+/// (eg: an indoor ride) gets OUTPUT/<UUID>.tcx. OUTPUT/activities.csv has a
+/// row per activity. A second run writes only what's new or was edited in
 /// rubiTrack since. The library is only ever read.
 #[derive(Parser)]
 #[command(version)]
@@ -19,18 +20,23 @@ struct Args {
     /// The rubiTrack library, eg: Name.rubitrack6
     library: PathBuf,
 
-    /// Directory to write into. Induction identifies an imported file by its
-    /// absolute path, so keep this in one place.
+    /// Directory to write into
     output: PathBuf,
 
-    /// Write every GPX file again, even those which are up to date
+    /// Write every track file again, even those which are up to date
     #[arg(long)]
     force: bool,
 
-    /// Delete the GPX files of activities which are no longer exported (eg:
-    /// deleted from the library). Nothing is deleted if any activity failed.
+    /// Delete the files of activities which are no longer in the library.
+    /// Nothing is deleted if any activity failed.
     #[arg(long)]
     prune: bool,
+
+    /// Also write OUTPUT/induction.csv, for `induction import --join`.
+    /// Induction identifies an imported file by its absolute path, so keep
+    /// OUTPUT in one place.
+    #[arg(long)]
+    induction: bool,
 }
 
 fn main() -> Result<ExitCode> {
@@ -40,18 +46,22 @@ fn main() -> Result<ExitCode> {
         output: args.output.clone(),
         force: args.force,
         prune: args.prune,
+        induction: args.induction,
     })?;
 
     // Built up and written in one go, ignoring a failure: stdout may be a
     // pipe which was closed early (`| head`), and that's no reason to panic.
     let mut out = String::new();
     let _ = writeln!(out, "{} activities in the library", report.total);
+    let _ = writeln!(out, "  {} exported", report.exported());
+    let _ = writeln!(out, "    {} with a GPX file", report.gpx);
+    let _ = writeln!(out, "    {} with a TCX file (a track without positions)", report.tcx);
+    let _ = writeln!(out, "    {} with metadata only (no track)", report.metadata_only);
+    let _ = writeln!(out, "  {} failed", report.failed.len());
+    let _ = writeln!(out, "\nTrack files:");
     let _ = writeln!(out, "  {} written", report.written);
     let _ = writeln!(out, "  {} written again (edited in rubiTrack since the last run)", report.updated.len());
     let _ = writeln!(out, "  {} already up to date", report.unchanged);
-    let _ = writeln!(out, "  {} skipped: no track", report.no_track);
-    let _ = writeln!(out, "  {} skipped: track has no coordinates", report.no_coordinates);
-    let _ = writeln!(out, "  {} failed", report.failed.len());
 
     if !report.types.is_empty() {
         let _ = writeln!(out, "\nActivity types of the {} exported activities:", report.exported());
@@ -60,37 +70,33 @@ fn main() -> Result<ExitCode> {
         }
     }
     if !report.updated.is_empty() {
-        let _ = writeln!(out, 
-            "\nWritten again. Induction skips a file it has already imported, so it keeps its \
-             old copy of these and their old properties:"
-        );
-        for id in &report.updated {
-            let _ = writeln!(out, "  {id}.gpx");
+        let _ = writeln!(out, "\nWritten again:");
+        for name in &report.updated {
+            let _ = writeln!(out, "  {name}");
+        }
+        if args.induction {
+            let _ = writeln!(
+                out,
+                "Induction skips a file it has already imported, so it keeps its old copy of \
+                 these and their old properties."
+            );
         }
     }
+    const GONE: &str = "they belong to no activity in the library (it was deleted, or its track \
+                        can no longer be written)";
     if !report.pruned.is_empty() {
-        let _ = writeln!(
-            out,
-            "\nRemoved from the output directory, as they're no longer exported (deleted from \
-             the library, or the track lost its coordinates):"
-        );
+        let _ = writeln!(out, "\nRemoved from the output directory, as {GONE}:");
         for name in &report.pruned {
             let _ = writeln!(out, "  {name}");
         }
     }
     if !report.orphans.is_empty() {
-        let why = if !args.prune {
-            "Nothing was removed (--prune removes them):"
-        } else if report.failed.is_empty() {
-            "These weren't written by this tool, so they were left alone:"
+        let why = if args.prune {
+            "Nothing was removed, as some activities failed"
         } else {
-            "Nothing was removed, as some activities failed:"
+            "Nothing was removed (--prune removes them)"
         };
-        let _ = writeln!(
-            out,
-            "\nIn the output directory but no longer exported (deleted from the library, or \
-             the track lost its coordinates). {why}"
-        );
+        let _ = writeln!(out, "\nStill in the output directory, though {GONE}. {why}:");
         for name in &report.orphans {
             let _ = writeln!(out, "  {name}");
         }
@@ -99,13 +105,16 @@ fn main() -> Result<ExitCode> {
         eprintln!("error: {id}: {error}");
     }
 
-    let dir = args.output.canonicalize().unwrap_or(args.output);
-    let _ = writeln!(out, "\nTo import:");
-    let _ = writeln!(out, 
-        "  induction import {} --join {}",
-        shell_quote(&dir.display().to_string()),
-        shell_quote(&dir.join(CSV_NAME).display().to_string())
-    );
+    if args.induction {
+        let dir = args.output.canonicalize().unwrap_or(args.output);
+        let _ = writeln!(out, "\nTo import into induction:");
+        let _ = writeln!(
+            out,
+            "  induction import {} --join {}",
+            shell_quote(&dir.display().to_string()),
+            shell_quote(&dir.join(INDUCTION_CSV_NAME).display().to_string())
+        );
+    }
 
     let _ = std::io::stdout().write_all(out.as_bytes());
 

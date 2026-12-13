@@ -4,19 +4,22 @@ use std::io::{self, Write};
 
 use crate::library::{Activity, Point};
 
-/// Write the activity. `points` must not be empty.
+/// Write the activity's points which have a position. There must be one.
 ///
 /// rubiTrack's own GPX export writes one `<trkseg>` per activity and
 /// positions to 8 decimal places. This does the same, so that induction's
 /// content hash of a file from here equals that of the same activity
 /// exported by rubiTrack.
+///
+/// Heart rate, cadence, and temperature go in Garmin's TrackPointExtension,
+/// and power in a bare `<power>`, which is what other tools read.
 pub fn write(out: &mut impl Write, activity: &Activity, points: &[Point]) -> io::Result<()> {
     writeln!(out, r#"<?xml version="1.0" encoding="UTF-8"?>"#)?;
     // `creator` names the version which wrote the file. (`version` is the
     // GPX version.)
     writeln!(
         out,
-        r#"<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="rubitrack-export {}">"#,
+        r#"<gpx xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1" version="1.1" creator="rubitrack-export {}">"#,
         env!("CARGO_PKG_VERSION")
     )?;
     writeln!(out, "<trk>")?;
@@ -32,12 +35,35 @@ pub fn write(out: &mut impl Write, activity: &Activity, points: &[Point]) -> io:
     }
     writeln!(out, "<trkseg>")?;
     for point in points {
-        write!(out, r#"<trkpt lat="{:.8}" lon="{:.8}">"#, point.lat, point.lon)?;
+        let Some((lat, lon)) = point.position else { continue };
+        write!(out, r#"<trkpt lat="{lat:.8}" lon="{lon:.8}">"#)?;
         if let Some(elevation) = point.elevation {
             write!(out, "<ele>{elevation:.1}</ele>")?;
         }
         if let Some(time) = point.time.and_then(rfc3339) {
             write!(out, "<time>{time}</time>")?;
+        }
+        let garmin = point.temperature.or(point.heart_rate).or(point.cadence).is_some();
+        if garmin || point.power.is_some() {
+            write!(out, "<extensions>")?;
+            if let Some(power) = point.power {
+                write!(out, "<power>{power:.0}</power>")?;
+            }
+            if garmin {
+                // The order of these is fixed by Garmin's schema.
+                write!(out, "<gpxtpx:TrackPointExtension>")?;
+                if let Some(temperature) = point.temperature {
+                    write!(out, "<gpxtpx:atemp>{temperature:.1}</gpxtpx:atemp>")?;
+                }
+                if let Some(heart_rate) = point.heart_rate {
+                    write!(out, "<gpxtpx:hr>{heart_rate:.0}</gpxtpx:hr>")?;
+                }
+                if let Some(cadence) = point.cadence {
+                    write!(out, "<gpxtpx:cad>{cadence:.0}</gpxtpx:cad>")?;
+                }
+                write!(out, "</gpxtpx:TrackPointExtension>")?;
+            }
+            write!(out, "</extensions>")?;
         }
         writeln!(out, "</trkpt>")?;
     }
@@ -47,7 +73,7 @@ pub fn write(out: &mut impl Write, activity: &Activity, points: &[Point]) -> io:
 }
 
 /// Escape text for XML, dropping the control characters XML 1.0 can't hold.
-fn escape(text: &str) -> String {
+pub fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
@@ -118,13 +144,22 @@ mod tests {
             ..Default::default()
         };
         let points = [
-            Point { lat: 10.123456789, lon: -20.5, elevation: Some(99.96), time: Some(0.0) },
-            Point { lat: 10.0, lon: -20.0, elevation: None, time: None },
+            Point { position: Some((10.123456789, -20.5)), elevation: Some(99.96), time: Some(0.0), ..Default::default() },
+            Point { time: Some(1.0), heart_rate: Some(150.0), ..Default::default() },
+            Point {
+                position: Some((10.0, -20.0)),
+                heart_rate: Some(150.4),
+                cadence: Some(0.0),
+                power: Some(249.6),
+                temperature: Some(-3.0),
+                ..Default::default()
+            },
+            Point { position: Some((10.0, -20.0)), power: Some(0.0), ..Default::default() },
         ];
         let mut out = Vec::new();
         write(&mut out, &activity, &points).unwrap();
         let expected = r#"<?xml version="1.0" encoding="UTF-8"?>
-<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="rubitrack-export VERSION">
+<gpx xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1" version="1.1" creator="rubitrack-export VERSION">
 <trk>
 <name>A &lt;b&gt; &amp; c</name>
 <desc>two
@@ -132,7 +167,8 @@ lines</desc>
 <type>Walking/Hiking</type>
 <trkseg>
 <trkpt lat="10.12345679" lon="-20.50000000"><ele>100.0</ele><time>1970-01-01T00:00:00Z</time></trkpt>
-<trkpt lat="10.00000000" lon="-20.00000000"></trkpt>
+<trkpt lat="10.00000000" lon="-20.00000000"><extensions><power>250</power><gpxtpx:TrackPointExtension><gpxtpx:atemp>-3.0</gpxtpx:atemp><gpxtpx:hr>150</gpxtpx:hr><gpxtpx:cad>0</gpxtpx:cad></gpxtpx:TrackPointExtension></extensions></trkpt>
+<trkpt lat="10.00000000" lon="-20.00000000"><extensions><power>0</power></extensions></trkpt>
 </trkseg>
 </trk>
 </gpx>

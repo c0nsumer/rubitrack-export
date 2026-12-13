@@ -1,10 +1,10 @@
 [package]
 name = "rubitrack-export"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.88"
-description = "Export a rubiTrack library as GPX files and a metadata CSV for induction"
+description = "Export a rubiTrack library as GPX and TCX files with JSON and CSV metadata"
 
 [dependencies]
 anyhow = "1"

@@ -100,8 +100,30 @@ impl<'a> Obj<'a> {
         match self.value {
             Value::Real(v) => Some(*v),
             Value::Integer(v) => v.as_signed().map(|v| v as f64).or(v.as_unsigned().map(|v| v as f64)),
+            // An NSDecimalNumber: a little-endian mantissa times a power of ten.
+            Value::Dictionary(_) => {
+                let mantissa = self.get("NS.mantissa")?.as_data()?;
+                let exponent = self.get("NS.exponent")?.as_f64()?;
+                let mantissa =
+                    mantissa.iter().rev().fold(0.0, |value, byte| value * 256.0 + f64::from(*byte));
+                let value = mantissa * 10f64.powf(exponent);
+                let negative = self.get("NS.negative").is_some_and(|n| n.as_bool() == Some(true));
+                Some(if negative { -value } else { value })
+            }
             _ => None,
         }
+    }
+
+    pub fn as_bool(&self) -> Option<bool> {
+        match self.value {
+            Value::Boolean(b) => Some(*b),
+            _ => self.as_f64().map(|v| v != 0.0),
+        }
+    }
+
+    /// The number in field `key`, if it's there and finite.
+    pub fn number(&self, key: &str) -> Option<f64> {
+        self.get(key)?.as_f64().filter(|v| v.is_finite())
     }
 
     /// An NSDate, as seconds since the Unix epoch.
