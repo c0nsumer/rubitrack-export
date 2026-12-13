@@ -46,7 +46,7 @@ rubitrack-export <LIBRARY> <OUTPUT>
 - `--induction`: also write `induction.csv` and print the import command (See "Importing into induction".)
 - `--version`: print the tool's version and exit
 
-Running this while rubiTrack has the library open is untested, so quit rubiTrack first or point it at a copy.
+Quit rubiTrack before running this, or point it at a copy of the library. It does work with rubiTrack open and idle (an export made that way was identical to one made with it closed). But if rubiTrack saves an edit or imports an activity during a run, the export could read a partially-written file.
 
 When it finishes it prints a count of what it did and the activity types it found.
 
