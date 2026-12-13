@@ -1,6 +1,6 @@
-# rubitrack-to-induction
+# rubitrack-export
 
-rubitrack-to-induction exports a rubiTrack library as one GPX file per activity plus a CSV of metadata. That's the form [induction](https://github.com/c0nsumer/induction) (a personal activity heatmap server, forked from [erik/hotpot](https://github.com/erik/hotpot)) takes with `induction import --join`.
+rubitrack-export exports a rubiTrack library as one GPX file per activity plus a CSV of metadata. That's the form [induction](https://github.com/c0nsumer/induction) (a personal activity heatmap server, forked from [erik/hotpot](https://github.com/erik/hotpot)) takes with `induction import --join`.
 
 - It reads the library directly, so rubiTrack doesn't need to be running (or even installed).
 - Each activity with a GPS track becomes its own GPX file, named by its rubiTrack UUID.
@@ -19,7 +19,7 @@ You'll need a Rust toolchain (1.88 or newer). From a checkout of this repository
 cargo install --path .
 ```
 
-That builds the tool and puts `rubitrack-to-induction` in `~/.cargo/bin`, which rustup adds to your `PATH`.
+That builds the tool and puts `rubitrack-export` in `~/.cargo/bin`, which rustup adds to your `PATH`.
 
 If you'd rather not install it, build it in place:
 
@@ -27,14 +27,14 @@ If you'd rather not install it, build it in place:
 cargo build --release
 ```
 
-The binary is then `target/release/rubitrack-to-induction`.
+The binary is then `target/release/rubitrack-export`.
 
 Either way it doesn't need rubiTrack or induction, so it runs on whatever machine the library (or a copy of it) is on.
 
 ## Running
 
 ```
-rubitrack-to-induction <LIBRARY> <OUTPUT>
+rubitrack-export <LIBRARY> <OUTPUT>
 ```
 
 - LIBRARY: the rubiTrack library, eg: `Name.rubitrack6` (It's a bundle, so Finder shows it as a single file, but it's a directory.)
@@ -57,7 +57,7 @@ Keep the output directory in one place. Induction identifies an imported file by
 
 Every activity which has a track with at least one position becomes `<UUID>.gpx`, with one track and one segment:
 
-- `creator` (on `<gpx>`): the tool's name and version, eg: `rubitrack-to-induction 0.1.0`
+- `creator` (on `<gpx>`): the tool's name and version, eg: `rubitrack-export 0.1.0`
 - `<name>`: the activity's location (rubiTrack has no separate title field.)
 - `<desc>`: the activity's notes
 - `<type>`: the display name of the activity type

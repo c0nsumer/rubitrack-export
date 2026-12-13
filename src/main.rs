@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use anyhow::Result;
 use clap::Parser;
-use rubitrack_to_induction::convert::{self, CSV_NAME, Options};
+use rubitrack_export::convert::{self, CSV_NAME, Options};
 
 /// Export a rubiTrack library (version 4, 5, or 6) as GPX files and a metadata CSV for induction.
 ///

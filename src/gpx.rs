@@ -16,7 +16,7 @@ pub fn write(out: &mut impl Write, activity: &Activity, points: &[Point]) -> io:
     // GPX version.)
     writeln!(
         out,
-        r#"<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="rubitrack-to-induction {}">"#,
+        r#"<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="rubitrack-export {}">"#,
         env!("CARGO_PKG_VERSION")
     )?;
     writeln!(out, "<trk>")?;
@@ -124,7 +124,7 @@ mod tests {
         let mut out = Vec::new();
         write(&mut out, &activity, &points).unwrap();
         let expected = r#"<?xml version="1.0" encoding="UTF-8"?>
-<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="rubitrack-to-induction VERSION">
+<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="rubitrack-export VERSION">
 <trk>
 <name>A &lt;b&gt; &amp; c</name>
 <desc>two
