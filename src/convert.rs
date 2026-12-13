@@ -17,11 +17,14 @@ pub const CSV_NAME: &str = "activities.csv";
 /// Separates the names in a cell holding several (equipment, tags).
 const LIST_SEPARATOR: &str = ", ";
 
+#[derive(Clone)]
 pub struct Options {
     pub library: PathBuf,
     pub output: PathBuf,
     /// Write every GPX file again, whether or not it's up to date.
     pub force: bool,
+    /// Delete the GPX files of activities which are no longer exported.
+    pub prune: bool,
 }
 
 /// What a run did.
@@ -41,8 +44,12 @@ pub struct Report {
     pub no_coordinates: usize,
     /// UUID and error of each activity which couldn't be exported.
     pub failed: Vec<(String, String)>,
-    /// GPX files in the output directory which this run didn't account for.
+    /// GPX files in the output directory which are no longer exported, and
+    /// are still there after this run. The file of an activity which failed
+    /// isn't one of these: nothing is known about it this time.
     pub orphans: Vec<String>,
+    /// GPX files which were no longer exported, and which `prune` deleted.
+    pub pruned: Vec<String>,
     /// Exported activities by activity type name.
     pub types: BTreeMap<String, usize>,
 }
@@ -126,14 +133,46 @@ pub fn run(options: &Options) -> Result<Report> {
     drop(csv);
     fs::rename(&csv_tmp, out.join(CSV_NAME))?;
 
+    // An activity which failed has no CSV row, but that doesn't mean it was
+    // deleted, so its GPX file (if it has one) is left out of this.
+    let failed: HashSet<String> = report.failed.iter().map(|(id, _)| file_name(id)).collect();
     for entry in fs::read_dir(out)? {
-        let name = entry?.file_name().to_string_lossy().into_owned();
-        if name.ends_with(".gpx") && !exported.contains(&name) {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.ends_with(".gpx")
+            && entry.file_type()?.is_file()
+            && !exported.contains(&name)
+            && !failed.contains(&name)
+        {
             report.orphans.push(name);
         }
     }
     report.orphans.sort();
+
+    // Nothing is deleted in a run where anything failed: an activity ID
+    // which couldn't be read at all can't be matched to its file. And only
+    // files this tool could have written are deleted.
+    if options.prune && report.failed.is_empty() {
+        let (prune, keep) = std::mem::take(&mut report.orphans)
+            .into_iter()
+            .partition(|name| name.strip_suffix(".gpx").is_some_and(is_uuid));
+        report.orphans = keep;
+        for name in prune {
+            let path = out.join(&name);
+            fs::remove_file(&path).with_context(|| format!("removing {}", path.display()))?;
+            report.pruned.push(name);
+        }
+    }
     Ok(report)
+}
+
+/// Whether this has the form of a UUID: 8-4-4-4-12 hexadecimal digits.
+fn is_uuid(text: &str) -> bool {
+    text.len() == 36
+        && text.bytes().enumerate().all(|(i, b)| match i {
+            8 | 13 | 18 | 23 => b == b'-',
+            _ => b.is_ascii_hexdigit(),
+        })
 }
 
 fn file_name(id: &str) -> String {
@@ -233,7 +272,7 @@ mod tests {
             &[("E1", "Trail bike"), ("E2", "Helmet")],
             &acts(),
         );
-        let options = Options { library, output: dir.path().join("out"), force: false };
+        let options = Options { library, output: dir.path().join("out"), force: false, prune: false };
         (dir, options)
     }
 
@@ -374,6 +413,56 @@ mod tests {
         assert_eq!(report.orphans, [file_name(WALK)]);
         assert!(options.output.join(file_name(WALK)).is_file());
         assert_eq!(csv_rows(&options).len(), 2);
+    }
+
+    #[test]
+    fn prune_deletes_the_file_of_a_deleted_activity() {
+        let (_dir, options) = setup();
+        run(&options).unwrap();
+        write_ids(&options.library, &[RIDE, INDOOR, MANUAL]);
+        // Not this tool's, so not this tool's to delete.
+        fs::write(options.output.join("notes.gpx"), "mine").unwrap();
+        fs::create_dir(options.output.join(format!("{MANUAL}.gpx"))).unwrap();
+
+        let report = run(&Options { prune: true, ..options.clone() }).unwrap();
+        assert_eq!(report.pruned, [file_name(WALK)]);
+        assert_eq!(report.orphans, ["notes.gpx"]);
+        assert!(!options.output.join(file_name(WALK)).exists());
+        assert!(options.output.join(file_name(RIDE)).is_file());
+        assert!(options.output.join("notes.gpx").is_file());
+        assert_eq!(csv_rows(&options).len(), 2);
+
+        // And there's nothing left for the next run to remove.
+        let report = run(&Options { prune: true, ..options }).unwrap();
+        assert!(report.pruned.is_empty());
+        assert_eq!(report.unchanged, 1);
+    }
+
+    #[test]
+    fn prune_deletes_nothing_when_an_activity_failed() {
+        let (_dir, options) = setup();
+        run(&options).unwrap();
+        // The walk is deleted, and the ride's record can no longer be read.
+        write_ids(&options.library, &[RIDE, INDOOR, MANUAL]);
+        let record = options.library.join("activities/0/A/1").join(RIDE);
+        assert!(record.is_file());
+        fs::write(record, b"bplist00 but not really").unwrap();
+
+        let report = run(&Options { prune: true, ..options.clone() }).unwrap();
+        assert!(report.pruned.is_empty());
+        // The ride failed, so it isn't known to be gone. The walk is.
+        assert_eq!(report.orphans, [file_name(WALK)]);
+        assert!(options.output.join(file_name(WALK)).is_file());
+        assert!(options.output.join(file_name(RIDE)).is_file());
+    }
+
+    #[test]
+    fn recognizes_a_uuid() {
+        assert!(is_uuid(RIDE));
+        assert!(is_uuid("0a1b2c3d-0000-4000-8000-00000000000f"));
+        for not in ["", "notes", "5A1B2C3D-gone", "0A1B2C3D-0000-4000-8000-00000000000G", "0A1B2C3D00000-4000-8000-000000000001"] {
+            assert!(!is_uuid(not), "{not}");
+        }
     }
 
     #[test]

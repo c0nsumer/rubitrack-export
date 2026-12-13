@@ -6,6 +6,7 @@ rubitrack-to-induction exports a rubiTrack library as one GPX file per activity 
 - Each activity with a GPS track becomes its own GPX file, named by its rubiTrack UUID.
 - The activity type, equipment, location, route, and tags become properties which induction can filter on.
 - A second run writes only what's new or was edited in rubiTrack.
+- With `--prune`, the GPX file of an activity deleted from rubiTrack is removed.
 - It only reads the library, and never writes to it.
 
 As of 2026-Dec-12 it reads rubiTrack 4, 5, and 6 libraries. rubiTrack 3 isn't supported.
@@ -39,6 +40,7 @@ rubitrack-to-induction <LIBRARY> <OUTPUT>
 - LIBRARY: the rubiTrack library, eg: `Name.rubitrack6` (It's a bundle, so Finder shows it as a single file, but it's a directory.)
 - OUTPUT: the directory to write into (It's created if it doesn't exist.)
 - `--force`: write every GPX file again (Without it, files which are up to date are left alone. See "Running it again".)
+- `--prune`: delete the GPX files of activities which are no longer exported (Without it, they're listed and left alone. See "Activities deleted from rubiTrack".)
 - `--version`: print the tool's version and exit
 
 Running this while rubiTrack has the library open is untested, so quit rubiTrack first or point it at a copy.
@@ -49,7 +51,7 @@ When it finishes it prints a count of what it did, the activity types it found, 
 induction import /path/to/output --join /path/to/output/activities.csv
 ```
 
-Keep the output directory in one place. Induction identifies an imported file by its absolute path, so if the directory moves, everything in it imports again as new.
+Keep the output directory in one place. Induction identifies an imported file by its absolute path. If the directory moves, induction reads every file again and counts each as a duplicate of the copy it already has, so nothing is stored twice, but its activities stay under the old paths. After a move, `induction import --reset` followed by a full import is the clean way to bring it back in line.
 
 ## What gets written
 
@@ -109,12 +111,23 @@ To write a single activity again, delete its GPX file and run the tool without `
 
 `--force` changes nothing in induction. Induction skips a file it has already imported, so files written again only reach it after `induction import --reset`.
 
+## Activities deleted from rubiTrack
+
+When an activity is deleted from rubiTrack, its GPX file is still in the output directory, and it no longer has a row in the CSV. The same goes for an activity whose track lost its coordinates in an edit. Each run lists these files.
+
+With `--prune` the run also deletes them. There are two limits on that, as deleting the wrong file would be a pain:
+
+- If any activity failed in the run, nothing is deleted. (A record which can't be read isn't a deleted activity, and the run can't always tell which file was its.)
+- Only a file named `<UUID>.gpx` is deleted. Any other `.gpx` file in the output directory isn't one this tool wrote, so it's listed and left alone.
+
+`--prune` removes files from the output directory only. It changes nothing in induction.
+
 ## What a second run can't fix
 
 There are two cases the tool reports but can't fix on the induction side:
 
 - An activity edited in rubiTrack after it was imported: the GPX file and its CSV row are written again, but induction skips a file it has already imported. It keeps its old copy and the old properties.
-- An activity deleted from rubiTrack: its GPX file is still in the output directory, and still in induction. Nothing is removed, with or without `--force`.
+- An activity deleted from rubiTrack: it's still in induction, whether or not `--prune` removed its GPX file.
 
 The run lists the files in both cases. The only way to bring induction fully back in line is `induction import --reset` followed by a full import.
 

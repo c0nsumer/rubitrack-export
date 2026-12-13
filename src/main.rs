@@ -26,6 +26,11 @@ struct Args {
     /// Write every GPX file again, even those which are up to date
     #[arg(long)]
     force: bool,
+
+    /// Delete the GPX files of activities which are no longer exported (eg:
+    /// deleted from the library). Nothing is deleted if any activity failed.
+    #[arg(long)]
+    prune: bool,
 }
 
 fn main() -> Result<ExitCode> {
@@ -34,6 +39,7 @@ fn main() -> Result<ExitCode> {
         library: args.library,
         output: args.output.clone(),
         force: args.force,
+        prune: args.prune,
     })?;
 
     // Built up and written in one go, ignoring a failure: stdout may be a
@@ -62,10 +68,28 @@ fn main() -> Result<ExitCode> {
             let _ = writeln!(out, "  {id}.gpx");
         }
     }
+    if !report.pruned.is_empty() {
+        let _ = writeln!(
+            out,
+            "\nRemoved from the output directory, as they're no longer exported (deleted from \
+             the library, or the track lost its coordinates):"
+        );
+        for name in &report.pruned {
+            let _ = writeln!(out, "  {name}");
+        }
+    }
     if !report.orphans.is_empty() {
-        let _ = writeln!(out, 
+        let why = if !args.prune {
+            "Nothing was removed (--prune removes them):"
+        } else if report.failed.is_empty() {
+            "These weren't written by this tool, so they were left alone:"
+        } else {
+            "Nothing was removed, as some activities failed:"
+        };
+        let _ = writeln!(
+            out,
             "\nIn the output directory but no longer exported (deleted from the library, or \
-             the track lost its coordinates). Nothing was removed:"
+             the track lost its coordinates). {why}"
         );
         for name in &report.orphans {
             let _ = writeln!(out, "  {name}");
