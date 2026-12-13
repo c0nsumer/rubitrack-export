@@ -172,14 +172,27 @@ Induction skips a GPX file whose `<type>` starts with `Virtual`, unless you give
 
 Keep the output directory in one place. Induction identifies an imported file by its absolute path. If the directory moves, induction reads every file again and counts each as a duplicate of the copy it already has, so nothing is stored twice, but its activities stay under the old paths. After a move, `induction import --reset` followed by a full import is the clean way to bring it back in line.
 
-## What a second run can't fix in induction
+## Keeping induction in line
 
-As of 2026-Dec-13 there are two cases this tool reports but can't fix on the induction side:
+As of 2026-Dec-13 this works with induction 0.5.2. Run this tool, then the import it prints, as often as you like:
 
-- An activity edited in rubiTrack after it was imported: the GPX file and its CSV row are written again, but induction skips a file it has already imported. It keeps its old copy and the old properties. The same goes for `--force`.
-- An activity deleted from rubiTrack: it's still in induction, whether or not `--prune` removed its GPX file.
+```
+rubitrack-export Name.rubitrack6 /path/to/output --induction --prune
+induction import /path/to/output --join /path/to/output/induction.csv --prune
+```
 
-The run lists the files in both cases. The only way to bring induction fully back in line is `induction import --reset` followed by a full import.
+Induction then follows what changed in rubiTrack:
+
+- A new activity: its GPX file is new, so induction imports it.
+- An edited activity: its GPX file is written again, and induction reads a file again if its content has changed. The copy it had is replaced.
+- A change to the properties only (eg: an equipment item was renamed): the GPX file is untouched, but its row in `induction.csv` is different. Induction compares the rows when it's given `--join`, and gives the activity the new row's properties.
+- A deleted activity: `--prune` here deletes its files, and `--prune` on the import removes the activities whose files are gone.
+
+Induction's `--prune` only removes activities which were imported from files under the directory it's given. It refuses, and removes nothing, if that directory is missing or has no activity files in it (eg: a disk which isn't mounted).
+
+`--force` here doesn't make induction do any work. The files it writes again have the same content, and induction only reads a file again if the content is different. The exception is after an upgrade of this tool: every file then names the new version in `creator`, so induction reads them all again, and ends up with the same activities.
+
+Leave `--join` on every import. Without it induction keeps the properties each activity already has, so a renamed equipment item wouldn't reach it.
 
 ## Supported versions
 

@@ -32,9 +32,9 @@ struct Args {
     #[arg(long)]
     prune: bool,
 
-    /// Also write OUTPUT/induction.csv, for `induction import --join`.
-    /// Induction identifies an imported file by its absolute path, so keep
-    /// OUTPUT in one place.
+    /// Also write OUTPUT/induction.csv, for `induction import --join`, and
+    /// print the import command. Induction identifies an imported file by
+    /// its absolute path, so keep OUTPUT in one place.
     #[arg(long)]
     induction: bool,
 }
@@ -74,13 +74,6 @@ fn main() -> Result<ExitCode> {
         for name in &report.updated {
             let _ = writeln!(out, "  {name}");
         }
-        if args.induction {
-            let _ = writeln!(
-                out,
-                "Induction skips a file it has already imported, so it keeps its old copy of \
-                 these and their old properties."
-            );
-        }
     }
     const GONE: &str = "they belong to no activity in the library (it was deleted, or its track \
                         can no longer be written)";
@@ -108,11 +101,14 @@ fn main() -> Result<ExitCode> {
     if args.induction {
         let dir = args.output.canonicalize().unwrap_or(args.output);
         let _ = writeln!(out, "\nTo import into induction:");
+        // Pruned here, so pruned there: induction's `--prune` removes the
+        // activities whose files this run deleted.
         let _ = writeln!(
             out,
-            "  induction import {} --join {}",
+            "  induction import {} --join {}{}",
             shell_quote(&dir.display().to_string()),
-            shell_quote(&dir.join(INDUCTION_CSV_NAME).display().to_string())
+            shell_quote(&dir.join(INDUCTION_CSV_NAME).display().to_string()),
+            if args.prune { " --prune" } else { "" }
         );
     }
 
