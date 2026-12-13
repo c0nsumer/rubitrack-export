@@ -81,15 +81,15 @@ Root key: `activity`. Class: `Activity`.
 | `tags` | List of strings | Tags |
 | `route` | String | Route name |
 | `regionInfoCity`, `regionInfoDivision`, `regionInfoCountryCode` | String | Reverse-geocoded start location |
-| `editable` | Boolean | Unconfirmed: appears to mark manually created activities |
+| `editable` | Boolean | Set on most activities which were entered by hand. It is not a reliable marker: it has been observed set on an imported activity with a full track, and not set on an old activity with no track. |
 | `mood`, `nrating`, `intensity`, `constitution`, `markers` | | Not observed with values |
 
 ### Summary metrics
 
 | Field | Unit | Description |
 |---|---|---|
-| `ndistance`, `nrawDistance` | Metres | Unconfirmed: the raw value appears to be the distance before pause removal. |
-| `nduration`, `nrawDuration` | Seconds | Unconfirmed: `nduration` appears to be moving time and `nrawDuration` elapsed time. |
+| `ndistance`, `nrawDistance` | Metres | `nrawDistance` is the whole distance. rubiTrack displays it when "Original Device Data" is not checked. Unconfirmed: `ndistance` appears to be the distance with pauses removed. It is never more than `nrawDistance`, and `naverageSpeed` equals `ndistance` divided by `nduration`. |
+| `nduration`, `nrawDuration` | Seconds | rubiTrack displays `nduration` as "Act. Duration" and `nrawDuration` as "Tot. Duration". |
 | `naverageSpeed`, `nmaxSpeed`, `nminSpeed` | m/s | |
 | `nascent`, `ndescent` | Metres | Descent is stored as a negative number. |
 | `naverageHeartrate`, `nmaxHeartrate`, `nminHeartrate` | bpm | |
@@ -98,9 +98,9 @@ Root key: `activity`. Class: `Activity`.
 | `totalEnergy` | Joules | |
 | `ncalories` | kcal | |
 | `trimp` | | Training impulse as computed by rubiTrack |
-| `trainingStressLevel`, `trainingIntensity` | | Unconfirmed: appear to be training stress score and intensity factor |
+| `trainingStressLevel`, `trainingIntensity` | | rubiTrack displays these as "TSL" (Training Stress Level) and "TI" (Training Intensity). |
 | `effectivePower` | Watts | Observed as null on activities and set on laps |
-| `heartrateVariability` | | HRV value |
+| `heartrateVariability` | | rubiTrack displays this as "HRV", with no unit. |
 | `compressedRRData` | Milliseconds | RR intervals: gzip-compressed little-endian uint16 values |
 | `respirationRate` | Breaths per minute | |
 | `leftRightBalance` | | Pedalling balance summary |
@@ -133,7 +133,7 @@ Root key: `activity`. Class: `Activity`.
 | `temperature` | °C |
 | `humidity` | Percent |
 | `condition` | Free text with inconsistent capitalisation |
-| `windSpeed`, `windGust` | Unit not known |
+| `windSpeed`, `windGust` | m/s. rubiTrack displays `windSpeed` as "WSpd". It does not display `windGust`, so that unit is assumed. |
 | `windAngle` | Degrees |
 | `windDirection` | Compass abbreviation, for example `SW` |
 | `uvIndex` | UV index |

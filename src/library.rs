@@ -23,13 +23,15 @@ pub struct Library {
 /// the library has them.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Metrics {
-    /// `ndistance`, in metres.
+    /// `ndistance`, in metres: the distance covered while active (with the
+    /// pauses taken out). The average speed is this over `duration`.
     pub distance: Option<f64>,
-    /// `nrawDistance`, in metres.
+    /// `nrawDistance`, in metres: the whole distance, which is the one
+    /// rubiTrack displays.
     pub raw_distance: Option<f64>,
-    /// `nduration`, in seconds.
+    /// `nduration`, in seconds: rubiTrack's "Act. Duration".
     pub duration: Option<f64>,
-    /// `nrawDuration`, in seconds.
+    /// `nrawDuration`, in seconds: rubiTrack's "Tot. Duration".
     pub raw_duration: Option<f64>,
     /// Metres.
     pub ascent: Option<f64>,
@@ -54,6 +56,12 @@ pub struct Metrics {
     pub trimp: Option<f64>,
     /// Breaths per minute.
     pub respiration_rate: Option<f64>,
+    /// rubiTrack's "TSL".
+    pub training_stress_level: Option<f64>,
+    /// rubiTrack's "TI".
+    pub training_intensity: Option<f64>,
+    /// rubiTrack's "HRV". It shows no unit for it.
+    pub hrv: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -157,6 +165,9 @@ fn metrics(record: &Obj) -> Metrics {
         calories: positive(record.number("ncalories")),
         trimp: positive(record.number("trimp")),
         respiration_rate: positive(record.number("respirationRate")),
+        training_stress_level: positive(record.number("trainingStressLevel")),
+        training_intensity: positive(record.number("trainingIntensity")),
+        hrv: positive(record.number("heartrateVariability")),
     }
 }
 

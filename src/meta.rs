@@ -16,12 +16,12 @@ fn number(value: f64) -> Value {
 
 /// The metrics, by the name each has in the JSON and (for an activity) the
 /// CSV. The unit is part of the name.
-fn metric_fields(m: &Metrics) -> [(&'static str, Option<f64>); 18] {
+fn metric_fields(m: &Metrics) -> [(&'static str, Option<f64>); 21] {
     [
-        ("distance_m", m.distance),
-        ("raw_distance_m", m.raw_distance),
-        ("moving_time_s", m.duration),
-        ("elapsed_time_s", m.raw_duration),
+        ("total_distance_m", m.raw_distance),
+        ("active_distance_m", m.distance),
+        ("total_time_s", m.raw_duration),
+        ("active_time_s", m.duration),
         ("ascent_m", m.ascent),
         ("descent_m", m.descent),
         ("average_speed_mps", m.average_speed),
@@ -36,6 +36,9 @@ fn metric_fields(m: &Metrics) -> [(&'static str, Option<f64>); 18] {
         ("calories_kcal", m.calories),
         ("trimp", m.trimp),
         ("respiration_rate_brpm", m.respiration_rate),
+        ("training_stress_level", m.training_stress_level),
+        ("training_intensity", m.training_intensity),
+        ("hrv", m.hrv),
     ]
 }
 
@@ -241,11 +244,11 @@ mod tests {
                 "route": "2024",
                 "equipment": [],
                 "tags": ["wet", "night"],
-                "distance_m": 36966.588,
-                "moving_time_s": 5330.0,
-                "elapsed_time_s": 6963.0,
+                "active_distance_m": 36966.588,
+                "active_time_s": 5330.0,
+                "total_time_s": 6963.0,
                 "weather": { "condition": "clear", "wind_speed_mps": 2.5 },
-                "laps": [{ "number": 1.0, "track_start_index": 0.0, "distance_m": 10.0 }],
+                "laps": [{ "number": 1.0, "track_start_index": 0.0, "active_distance_m": 10.0 }],
             })
         );
         assert_eq!(json(&Activity::default(), None), json!({ "id": "", "equipment": [], "tags": [] }));
@@ -261,8 +264,9 @@ mod tests {
         assert_eq!(cell("track_file"), "");
         assert_eq!(cell("metadata_file"), "ID.json");
         assert_eq!(cell("tags"), "wet, night");
-        assert_eq!(cell("distance_m"), "36966.588");
-        assert_eq!(cell("moving_time_s"), "5330.0");
+        assert_eq!(cell("active_distance_m"), "36966.588");
+        assert_eq!(cell("total_distance_m"), "");
+        assert_eq!(cell("active_time_s"), "5330.0");
         assert_eq!(cell("max_power_w"), "");
         assert_eq!(cell("weather_condition"), "clear");
         assert_eq!(cell("weather_wind_speed_mps"), "2.5");

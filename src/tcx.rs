@@ -39,10 +39,12 @@ pub fn write(out: &mut impl Write, activity: &Activity, points: &[Point], start:
     writeln!(out, "<Id>{start}</Id>")?;
     writeln!(out, r#"<Lap StartTime="{start}">"#)?;
     // The order of these is fixed by the TCX schema, which also requires
-    // the first three.
+    // the first three. The time and distance are the whole ones, pauses
+    // included, as a TCX lap's are.
     let seconds = metrics.raw_duration.or(metrics.duration).unwrap_or(0.0);
     writeln!(out, "<TotalTimeSeconds>{seconds:.1}</TotalTimeSeconds>")?;
-    writeln!(out, "<DistanceMeters>{:.1}</DistanceMeters>", metrics.distance.unwrap_or(0.0))?;
+    let metres = metrics.raw_distance.or(metrics.distance).unwrap_or(0.0);
+    writeln!(out, "<DistanceMeters>{metres:.1}</DistanceMeters>")?;
     if let Some(speed) = metrics.max_speed {
         writeln!(out, "<MaximumSpeed>{speed:.3}</MaximumSpeed>")?;
     }

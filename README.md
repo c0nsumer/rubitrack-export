@@ -66,7 +66,7 @@ Everything is in SI units, as the library has it: metres, seconds, metres per se
 
 A GPX file has one track with one segment:
 
-- `creator` (on `<gpx>`): the tool's name and version, eg: `rubitrack-export 0.2.0`
+- `creator` (on `<gpx>`): the tool's name and version, eg: `rubitrack-export 0.2.1`
 - `<name>`: the activity's location (rubiTrack has no separate title field.)
 - `<desc>`: the activity's notes
 - `<type>`: the display name of the activity type
@@ -80,7 +80,7 @@ A channel is only written for the points which have it. Points without a positio
 A TCX file holds an activity whose track has no positions, which GPX can't. It has one `<Lap>` with every point which has a time:
 
 - `Sport`: `Biking`, `Running`, or `Other`, picked from the name of the activity type (TCX only has those three. The real name is in the JSON.)
-- The lap: elapsed time, distance, calories, and the heart rate and cadence averages
+- The lap: total time, total distance, calories, and the heart rate and cadence averages
 - Each point: time, distance, heart rate, cadence, and (in Garmin's ActivityExtension) speed and power
 - `<Notes>`: the activity's notes
 
@@ -97,17 +97,21 @@ rubiTrack's own laps aren't written into the TCX file. They're in the JSON.
 - `activity_type`, `location`, `route`, `notes`: as text
 - `equipment`, `tags`: lists of names (An activity can have several of each.)
 - `city`, `region`, `country_code`: where the activity started, as rubiTrack looked it up
-- `distance_m`, `raw_distance_m`, `moving_time_s`, `elapsed_time_s`, `ascent_m`, `descent_m`
-- `average_speed_mps`, `max_speed_mps`
+- `total_distance_m`, `total_time_s`: the whole activity, pauses included (These are rubiTrack's distance and its "Tot. Duration".)
+- `active_distance_m`, `active_time_s`: the same with the pauses taken out (The time is rubiTrack's "Act. Duration".)
+- `ascent_m`, `descent_m`: both positive (rubiTrack displays the descent as a negative number.)
+- `average_speed_mps`, `max_speed_mps` (The average is the active distance over the active time.)
 - `average_heart_rate_bpm`, `max_heart_rate_bpm`, `average_cadence_rpm`, `max_cadence_rpm`
 - `average_power_w`, `max_power_w`, `energy_j`, `calories_kcal`
 - `trimp`, `respiration_rate_brpm`
+- `training_stress_level`, `training_intensity`: rubiTrack's "TSL" and "TI"
+- `hrv`: rubiTrack's "HRV" (It shows no unit for it, so neither does this.)
 - `weather`: `condition`, `temperature_c`, `humidity_percent`, `wind_speed_mps`, `wind_gust_mps`, `wind_angle_deg`, and `uv_index`
 - `laps`: a list, each with `number`, `track_start_index`, `track_end_index`, and the same summary numbers as the activity
 
 `activities.csv` has one row per activity, with the same values in columns: `id`, `track_file`, `metadata_file`, the text fields, the summary numbers, the weather (as `weather_condition`, `weather_temperature_c`, and so on), and `notes` last. Equipment and tags are joined with ", ". The laps aren't in the CSV.
 
-A few of these names are my reading of the library rather than something the vendor documents. See "What's still a guess".
+The vendor doesn't document any of this. See "What was checked against rubiTrack" for which of these names were compared with what rubiTrack displays.
 
 ## Running it again
 
@@ -188,15 +192,23 @@ Tested as of 2026-Dec-13, against one library of each version:
 
 The library format isn't documented by the vendor. What's known about it is in [docs/rubitrack-library-format.md](docs/rubitrack-library-format.md), including which parts are still guesses.
 
-## What's still a guess
+## What was checked against rubiTrack
 
-Some of what's exported rests on my reading of the library, and hasn't been checked against what rubiTrack itself displays:
+The names in the metadata are my reading of the library. As of 2026-Dec-13 these were compared with what rubiTrack 6 displays for the same activity, and match:
 
-- `moving_time_s` and `elapsed_time_s`: the library has `nduration` and `nrawDuration`. I believe the first is moving time and the second elapsed time.
-- `distance_m` and `raw_distance_m`: the library's `ndistance` and `nrawDistance`. The raw value seems to be the distance before pauses are taken out.
-- `wind_speed_mps` and `wind_gust_mps`: the unit isn't recorded. The values convert to round numbers of km/h, which is why I believe they're m/s.
+- `active_time_s` and `total_time_s` ("Act. Duration" and "Tot. Duration")
+- `total_distance_m` (the distance rubiTrack displays with "Original Device Data" unchecked)
+- `average_speed_mps`, `ascent_m`, `descent_m`, `calories_kcal`, `energy_j`, and `trimp`
+- `training_stress_level` and `training_intensity` ("TSL" and "TI")
+- `wind_speed_mps` (rubiTrack shows it as "WSpd" in mph, and the library's value is that in m/s.)
 
-A few things the library has aren't exported yet, as I don't know what they mean well enough to name them: the training stress and intensity numbers, heart rate variability, pedal balance, and the best efforts.
+These weren't checked, as rubiTrack doesn't display them anywhere I could find:
+
+- `active_distance_m`: I believe it's the distance with the pauses taken out. In my library it's never more than `total_distance_m`, and the average speed is always this over `active_time_s`.
+- `wind_gust_mps`: I'm assuming the same unit as the wind speed.
+- `respiration_rate_brpm`: the library's number as it is.
+
+A few things the library has aren't exported, as I don't know what they mean well enough to name them: pedal balance, the best efforts, and a flag which mostly (but not always) marks an activity entered by hand.
 
 ## Development
 

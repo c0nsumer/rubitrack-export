@@ -408,7 +408,8 @@ mod tests {
         assert_eq!(json["id"], RIDE);
         assert_eq!(json["track_file"], gpx_name(RIDE));
         assert_eq!(json["equipment"], serde_json::json!(["Trail bike", "Helmet"]));
-        assert_eq!(json["elapsed_time_s"], 120.0);
+        assert_eq!(json["total_time_s"], 120.0);
+        assert_eq!(json["total_distance_m"], 1300.0);
         let json = fs::read_to_string(options.output.join(file_name(MANUAL, "json"))).unwrap();
         assert!(!json.contains("track_file"));
 
