@@ -38,7 +38,7 @@ rubitrack-to-hotpot <LIBRARY> <OUTPUT>
 
 - LIBRARY: the rubiTrack library, eg: `Name.rubitrack6` (It's a bundle, so Finder shows it as a single file, but it's a directory.)
 - OUTPUT: the directory to write into (It's created if it doesn't exist.)
-- `--force`: write every GPX file again (Without it, files which are up to date are left alone.)
+- `--force`: write every GPX file again (Without it, files which are up to date are left alone. See "Running it again".)
 - `--version`: print the tool's version and exit
 
 Running this while rubiTrack has the library open is untested, so quit rubiTrack first or point it at a copy.
@@ -87,12 +87,34 @@ Hotpot skips a GPX file whose `<type>` starts with `Virtual`, unless you give it
 
 ## Running it again
 
-If a GPX file already exists, it's left alone unless the activity was edited in rubiTrack after the file was written. So a second run writes only the new and edited activities. The CSV is rewritten in full each time (it's small).
+The output directory is the record of what has been exported. There's no state file or database. For each activity the tool looks for `<UUID>.gpx` there:
+
+- If there's no GPX file, the track is read and the file is written. The run counts it as "written".
+- If the GPX file is at least as new as the activity's last edit in rubiTrack, it's left alone, and the track isn't read. The run counts it as "already up to date".
+- If the GPX file is older than the activity's last edit, it's written again. The run counts it as "written again".
+
+The comparison is the GPX file's modification time against the activity's `modifiedDate`. It looks at dates only, not at what's in the file.
+
+So a second run writes only the new and edited activities, and takes a fraction of the time of the first. Every activity record is still read on every run, and the CSV is rewritten in full each time (both are small).
+
+## When to use --force
+
+With `--force` that check is skipped: every track is read and every GPX file is written again, which takes as long as the first run. You'll want it in these cases:
+
+- After upgrading to a version of this tool which writes GPX files differently (The old files look up to date, as only dates are compared.)
+- After a GPX file was damaged or edited by hand (The edit makes the file newer than the activity, so it would never be replaced.)
+- If the modification times in the output directory can't be trusted, eg: after restoring it from a backup
+
+To write a single activity again, delete its GPX file and run the tool without `--force`.
+
+`--force` changes nothing in hotpot. Hotpot skips a file it has already imported, so files written again only reach it after `hotpot import --reset`.
+
+## What a second run can't fix
 
 There are two cases the tool reports but can't fix on the hotpot side:
 
 - An activity edited in rubiTrack after it was imported: the GPX file and its CSV row are written again, but hotpot skips a file it has already imported. It keeps its old copy and the old properties.
-- An activity deleted from rubiTrack: its GPX file is still in the output directory, and still in hotpot. Nothing is removed.
+- An activity deleted from rubiTrack: its GPX file is still in the output directory, and still in hotpot. Nothing is removed, with or without `--force`.
 
 The run lists the files in both cases. The only way to bring hotpot fully back in line is `hotpot import --reset` followed by a full import.
 
