@@ -7,15 +7,27 @@ use anyhow::Result;
 use clap::Parser;
 use rubitrack_export::convert::{self, INDUCTION_CSV_NAME, Options};
 
-/// Export a rubiTrack library (version 4, 5, or 6) as track files and metadata.
-///
-/// Every activity gets OUTPUT/<UUID>.json with its metadata. One with a GPS
-/// track also gets OUTPUT/<UUID>.gpx, and one with a track but no positions
-/// (eg: an indoor ride) gets OUTPUT/<UUID>.tcx. OUTPUT/activities.csv has a
-/// row per activity. A second run writes only what's new or was edited in
-/// rubiTrack since. The library is only ever read.
+/// `--help` starts with the name and version, as induction's does.
+const HELP: &str = "\
+{name} {version}
+{about-with-newline}
+{usage-heading} {usage}
+
+{all-args}";
+
+/// What `--help` says after the one-line description from Cargo.toml.
+const LONG_ABOUT: &str = concat!(
+    env!("CARGO_PKG_DESCRIPTION"),
+    "\n\n",
+    "It reads a rubiTrack 4, 5, or 6 library. Every activity gets OUTPUT/<UUID>.json with its \
+     metadata. One with a GPS track also gets OUTPUT/<UUID>.gpx, and one with a track but no \
+     positions (eg: an indoor ride) gets OUTPUT/<UUID>.tcx. OUTPUT/activities.csv has a row per \
+     activity. A second run writes only what's new or was edited in rubiTrack since. The library \
+     is only ever read."
+);
+
 #[derive(Parser)]
-#[command(version)]
+#[command(version = env!("VERSION_STRING"), about, long_about = LONG_ABOUT, help_template = HELP)]
 struct Args {
     /// The rubiTrack library, eg: Name.rubitrack6
     library: PathBuf,
@@ -28,18 +40,32 @@ struct Args {
     force: bool,
 
     /// Delete the files of activities which are no longer in the library.
+    ///
     /// Nothing is deleted if any activity failed.
     #[arg(long)]
     prune: bool,
 
     /// Also write OUTPUT/induction.csv, for `induction import --join`, and
-    /// print the import command. Induction identifies an imported file by
-    /// its absolute path, so keep OUTPUT in one place.
+    /// print the import command.
+    ///
+    /// Induction identifies an imported file by its absolute path, so keep
+    /// OUTPUT in one place.
     #[arg(long)]
     induction: bool,
 }
 
-fn main() -> Result<ExitCode> {
+fn main() -> ExitCode {
+    match run() {
+        Ok(code) => code,
+        Err(err) => {
+            // As clap starts its own errors
+            eprintln!("error: {err:?}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<ExitCode> {
     let args = Args::parse();
     let report = convert::run(&Options {
         library: args.library,
