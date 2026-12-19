@@ -9,6 +9,7 @@ description = "Export a rubiTrack library as GPX and TCX files with JSON and CSV
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+clap_mangen = "0.3.4"
 csv = "1"
 flate2 = "1"
 plist = { version = "1.10.5", default-features = false }

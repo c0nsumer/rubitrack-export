@@ -1,19 +1,26 @@
 use std::fmt::Write as _;
 use std::io::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use anyhow::Result;
-use clap::Parser;
+use anyhow::{Context, Result};
+use clap::{CommandFactory, Parser};
 use rubitrack_export::convert::{self, INDUCTION_CSV_NAME, Options};
 
-/// `--help` starts with the name and version, as induction's does.
+/// `--help` starts with the name and version, and ends with the ways to get
+/// help, as induction's does.
 const HELP: &str = "\
 {name} {version}
 {about-with-newline}
 {usage-heading} {usage}
 
-{all-args}";
+{all-args}{after-help}";
+
+/// The three ways to ask for help, said once, at the end of the help.
+const WAYS_TO_GET_HELP: &str = "\
+`rubitrack-export -h` gives a summary of the options.
+`rubitrack-export --help` gives the full text.
+`rubitrack-export --man <dir>` writes the full text as a man page.";
 
 /// What `--help` says after the one-line description from Cargo.toml.
 const LONG_ABOUT: &str = concat!(
@@ -27,13 +34,24 @@ const LONG_ABOUT: &str = concat!(
 );
 
 #[derive(Parser)]
-#[command(version = env!("VERSION_STRING"), about, long_about = LONG_ABOUT, help_template = HELP)]
+#[command(
+    version = env!("VERSION_STRING"),
+    about,
+    long_about = LONG_ABOUT,
+    help_template = HELP,
+    after_help = WAYS_TO_GET_HELP,
+    arg_required_else_help = true
+)]
 struct Args {
     /// The rubiTrack library, eg: Name.rubitrack6
-    library: PathBuf,
+    // Both are required, but `--man` is exclusive, and clap lets an
+    // exclusive option stand without them. So each is an Option here.
+    #[arg(required = true)]
+    library: Option<PathBuf>,
 
     /// Directory to write into
-    output: PathBuf,
+    #[arg(required = true)]
+    output: Option<PathBuf>,
 
     /// Write every track file again, even those which are up to date
     #[arg(long)]
@@ -52,6 +70,13 @@ struct Args {
     /// OUTPUT in one place.
     #[arg(long)]
     induction: bool,
+
+    /// Write the manual page (man page) to a directory, and do nothing else.
+    ///
+    /// The page is DIR/rubitrack-export.1, with the same text as `--help`.
+    /// DIR is made if it's missing.
+    #[arg(long, value_name = "DIR", exclusive = true)]
+    man: Option<PathBuf>,
 }
 
 fn main() -> ExitCode {
@@ -67,9 +92,17 @@ fn main() -> ExitCode {
 
 fn run() -> Result<ExitCode> {
     let args = Args::parse();
+    if let Some(dir) = &args.man {
+        write_man_page(dir)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    // clap requires both unless `--man` is given
+    let (Some(library), Some(output)) = (args.library, args.output) else {
+        unreachable!("clap requires LIBRARY and OUTPUT");
+    };
     let report = convert::run(&Options {
-        library: args.library,
-        output: args.output.clone(),
+        library,
+        output: output.clone(),
         force: args.force,
         prune: args.prune,
         induction: args.induction,
@@ -125,7 +158,7 @@ fn run() -> Result<ExitCode> {
     }
 
     if args.induction {
-        let dir = args.output.canonicalize().unwrap_or(args.output);
+        let dir = output.canonicalize().unwrap_or(output);
         let _ = writeln!(out, "\nTo import into induction:");
         // Pruned here, so pruned there: induction's `--prune` removes the
         // activities whose files this run deleted.
@@ -141,6 +174,16 @@ fn run() -> Result<ExitCode> {
     let _ = std::io::stdout().write_all(out.as_bytes());
 
     Ok(if report.failed.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
+}
+
+fn write_man_page(dir: &Path) -> Result<()> {
+    std::fs::create_dir_all(dir)
+        .with_context(|| format!("couldn't make the directory {}", dir.display()))?;
+    clap_mangen::generate_to(Args::command(), dir)
+        .with_context(|| format!("couldn't write the manual page to {}", dir.display()))?;
+
+    println!("Wrote the manual page to {}", dir.display());
+    Ok(())
 }
 
 /// Quote a path for a POSIX shell if it needs it.

@@ -44,11 +44,27 @@ rubitrack-export <LIBRARY> <OUTPUT>
 - `--force`: write every track file again (Without it, files which are up to date are left alone. See "Running it again".)
 - `--prune`: delete the files of activities which are no longer in the library (Without it, they're listed and left alone. See "Activities deleted from rubiTrack".)
 - `--induction`: also write `induction.csv` and print the import command (See "Importing into induction".)
-- `--version`: print the tool's version and exit
+- `--man <DIR>`: write the man page to `DIR/rubitrack-export.1`, and do nothing else (See "Documentation".)
+- `-h`, `--help`: print help (`-h` gives a summary, and `--help` the whole text.)
+- `-V`, `--version`: print the tool's version and the commit it was built from
 
 Quit rubiTrack before running this, or point it at a copy of the library. It does work with rubiTrack open and idle (an export made that way was identical to one made with it closed). But if rubiTrack saves an edit or imports an activity during a run, the export could read a partially-written file.
 
 When it finishes it prints a count of what it did and the activity types it found.
+
+If an activity can't be exported, the rest still are. Each failure is printed to stderr as `error: <UUID>: <reason>`, and the exit status is 1.
+
+## Documentation
+
+- [Manual](docs/manual.md): every argument and option, the files written, and the exit statuses.
+- [rubiTrack 6 library format](docs/rubitrack-library-format.md): how a library is laid out on disk, and which parts are still guesses.
+
+`rubitrack-export --help` prints the full text of the options, and `rubitrack-export -h` a summary. The same text is available as a man page:
+
+```
+rubitrack-export --man ~/.local/share/man/man1
+man rubitrack-export
+```
 
 ## What gets written
 
@@ -168,13 +184,15 @@ Each column other than `filename` becomes a property in induction. So after impo
 
 Induction normalizes activity types on import. It maps the names it knows (eg: `Biking` becomes `cycling`, `Walking/Hiking` becomes `walking`) and keeps the original in `source_activity_type`. A name it doesn't know, like a custom `Dog Walking` type, passes through as it is.
 
-Induction skips a GPX file whose `<type>` starts with `Virtual`, unless you give it `import --keep-virtual`. So a rubiTrack type named `Virtual Ride` is exported, but induction doesn't import it by default.
+Induction takes a `<type>` which starts with `Virtual` or `Indoor` as a virtual activity, and imports it with the property `virtual: true`. So a rubiTrack type named `Virtual Ride` is stored as `cycling`, with `virtual: true`. The filter `virtual != true` leaves those out of a heatmap. To keep them out of the database, give induction `import --skip-virtual` on every import: it skips them for that run only, and doesn't remove ones which are already imported.
 
 Keep the output directory in one place. Induction identifies an imported file by its absolute path. If the directory moves, induction reads every file again and counts each as a duplicate of the copy it already has, so nothing is stored twice, but its activities stay under the old paths. After a move, `induction import --reset` followed by a full import is the clean way to bring it back in line.
 
 ## Keeping induction in line
 
-As of 2026-Dec-13 this works with induction 0.5.2. Run this tool, then the import it prints, as often as you like:
+As of 2026-Dec-19 this works with induction 1.0.0. A database made by an induction from before 1.0.0 isn't opened by it, so start a new database and run the import again.
+
+Run this tool, then the import it prints, as often as you like:
 
 ```
 rubitrack-export Name.rubitrack6 /path/to/output --induction --prune
