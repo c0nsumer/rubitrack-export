@@ -1,6 +1,6 @@
 # rubitrack-export
 
-rubitrack-export exports a rubiTrack library as one track file per activity (GPX or TCX), with each activity's metadata as JSON and a CSV of all of them.
+rubitrack-export exports a [rubiTrack](https://rubitrack.com/) library as one track file per activity (GPX or TCX), with each activity's metadata as JSON and a CSV of all of them.
 
 - It reads the library directly, so rubiTrack doesn't need to be running (or even installed).
 - Every activity is exported, named by its rubiTrack UUID: those with a GPS track, those recorded indoors, and those entered by hand.
@@ -11,7 +11,7 @@ rubitrack-export exports a rubiTrack library as one track file per activity (GPX
 - With `--induction`, it also writes the CSV which [induction](https://github.com/c0nsumer/induction) (a personal activity heatmap server) takes with `induction import --join`.
 - It only reads the library, and never writes to it.
 
-As of 2026-Dec-13 it reads rubiTrack 4, 5, and 6 libraries. rubiTrack 3 isn't supported.
+As of 2026-Dec-13 it reads rubiTrack 4, 5, and 6 libraries. rubiTrack 3 isn't supported. These are libraries of rubiTrack for Mac. The iPhone version isn't tested.
 
 ## Installing
 
@@ -225,6 +225,7 @@ Tested as of 2026-Dec-13, against one library of each version:
 - rubiTrack 5 (`.rubitrack5`): the same layout as 6. ~2500 activities, exported without errors.
 - rubiTrack 4 (`.rubitrack4`): the same layout as 6. ~1500 activities, exported without errors.
 - rubiTrack 3 (`.rubitrack3`): not supported. It keeps every activity record in one file, and the tool stops with an error saying so.
+- rubiTrack for iPhone: not tested. All of the libraries above are from rubiTrack for Mac.
 
 The library format isn't documented by the vendor. What's known about it is in [docs/rubitrack-library-format.md](docs/rubitrack-library-format.md), including which parts are still guesses.
 
@@ -269,7 +270,9 @@ rubiTrack's own GPX export gets the tracks across, but it's a pain: one export p
 
 It started as an exporter for induction only, which is why that has its own flag.
 
-This is AI-assisted development -- the code, the tests, and most of this README were written with Claude Code, and the library format was worked out the same way.
+## AI disclosure
+
+This is AI-assisted development -- the code, the tests, and most of the documentation were written with Claude Code, and the library format was worked out the same way.
 
 ## License
 

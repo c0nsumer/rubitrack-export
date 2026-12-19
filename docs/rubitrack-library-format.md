@@ -1,6 +1,6 @@
 # rubiTrack 6 library format
 
-This document describes the on-disk format of a rubiTrack 6 library and how to read it without rubiTrack. The differences in older versions are listed under "Older versions".
+This document describes the on-disk format of a [rubiTrack](https://rubitrack.com/) 6 library and how to read it without rubiTrack. It covers libraries of rubiTrack for Mac. The iPhone version isn't tested. The differences in older versions are listed under "Older versions".
 
 The format is not documented by the vendor. Field meanings marked "unconfirmed" are inferred from observed values.
 

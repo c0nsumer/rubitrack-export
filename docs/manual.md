@@ -24,7 +24,9 @@ rubitrack-export --man <DIR>
 
 ## Description
 
-rubitrack-export reads a rubiTrack 4, 5, or 6 library, and writes one track file per activity (GPX, or TCX for a track without positions), each activity's metadata as JSON, and a CSV of all of them. It only reads the library, and never writes to it.
+rubitrack-export reads a [rubiTrack](https://rubitrack.com/) 4, 5, or 6 library, and writes one track file per activity (GPX, or TCX for a track without positions), each activity's metadata as JSON, and a CSV of all of them. It only reads the library, and never writes to it.
+
+It covers libraries of rubiTrack for Mac. The iPhone version isn't tested.
 
 A second run with the same `OUTPUT` writes only what's new or was edited in rubiTrack since.
 
@@ -81,4 +83,4 @@ rubitrack-export has no configuration file and keeps no state. `OUTPUT` is the r
 
 ## See also
 
-[induction](https://github.com/c0nsumer/induction), which imports the GPX files and `induction.csv`, and its [Adding activities](https://github.com/c0nsumer/induction/blob/main/docs/importing.md) guide.
+[rubiTrack](https://rubitrack.com/), whose libraries this reads, and [induction](https://github.com/c0nsumer/induction), which imports the GPX files and `induction.csv`, and its [Adding activities](https://github.com/c0nsumer/induction/blob/main/docs/importing.md) guide.
