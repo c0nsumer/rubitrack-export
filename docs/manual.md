@@ -1,6 +1,6 @@
 # rubitrack-export(1)
 
-This is the reference for the `rubitrack-export` command, as of rubitrack-export 0.2.1. `rubitrack-export --help` prints the same from the program itself, and is always current. `rubitrack-export -h` prints a summary of the options, and `rubitrack-export` on its own prints that summary too.
+This is the reference for the `rubitrack-export` command, as of rubitrack-export 0.2.1. `rubitrack-export --help` prints the built-in option reference from the program itself, and is always current for the binary you have; this page also documents the output, environment, files, and exit statuses. `rubitrack-export -h` prints a summary of the options, and `rubitrack-export` on its own prints that summary to stderr.
 
 rubitrack-export also writes a real man page, made from the same text as `--help`:
 
@@ -9,7 +9,7 @@ rubitrack-export --man ~/.local/share/man/man1
 man rubitrack-export
 ```
 
-To read the page without installing it, write it anywhere and give `man` the path, eg: `man ./man/rubitrack-export.1`.
+If `man rubitrack-export` doesn't find the page, `~/.local/share/man` isn't on its search path (`manpath` prints the path). To read the page without installing it, write it anywhere and give `man` the path, eg: `man ./man/rubitrack-export.1`.
 
 ## Name
 
@@ -44,19 +44,19 @@ Both are needed, unless `--man` is given.
 - `--induction`: also write `OUTPUT/induction.csv`, for `induction import --join`, and print the import command. With `--prune` as well, the printed command has `--prune` too. See [Importing into induction](../README.md#importing-into-induction).
 - `--man <DIR>`: write the man page to `DIR/rubitrack-export.1`, and do nothing else. `DIR` is made if it's missing. It can't be given with any other option or argument.
 - `-h`, `--help`: print help. `-h` gives a summary, `--help` the whole text.
-- `-V`, `--version`: print the version and the commit it was built from.
+- `-V`, `--version`: print the version and (when built from git) the commit it was built from.
 
 ## Output
 
 A run prints its report to stdout when it's done:
 
-- The count of activities in the library, and of those exported with a GPX file, with a TCX file, and with metadata only.
+- The count of activities in the library, of those exported (broken down by GPX file, TCX file, and metadata only), and of those that failed.
 - The count of track files written, written again, and already up to date.
-- The activity types found, with a count for each.
+- The activity types found among exported activities, with a count for each.
 - The files written again, removed by `--prune`, or left in `OUTPUT` with no activity in the library.
 - With `--induction`, the import command.
 
-Each activity which couldn't be exported is printed to stderr as `error: <UUID>: <reason>`. The rest are still exported.
+Each activity which couldn't be exported is printed to stderr as `error: <UUID>: <reason>`, and the rest are still exported. A fatal error (such as a missing library) is printed to stderr as `error: <reason>`.
 
 ## Environment
 
@@ -64,11 +64,12 @@ rubitrack-export reads no environment variables.
 
 ## Files
 
-- `OUTPUT/<UUID>.json`: an activity's metadata. Every activity has one.
-- `OUTPUT/<UUID>.gpx`: its track, if any point has a position.
-- `OUTPUT/<UUID>.tcx`: its track, if it has points but none has a position.
-- `OUTPUT/activities.csv`: one row per activity.
+- `OUTPUT/<UUID>.json`: an activity's metadata. Every exported activity has one.
+- `OUTPUT/<UUID>.gpx`: its track, if any point has a valid position.
+- `OUTPUT/<UUID>.tcx`: its track, if none of its points has a valid position.
+- `OUTPUT/activities.csv`: one row per exported activity.
 - `OUTPUT/induction.csv`: one row per GPX file, written with `--induction`.
+- `OUTPUT/*.tmp`: a file which is being written. It's renamed when it's complete. A run which is interrupted can leave one behind, which the next run writes over. `--prune` doesn't remove it, and it's safe to delete.
 
 rubitrack-export has no configuration file and keeps no state. `OUTPUT` is the record of what has been exported.
 

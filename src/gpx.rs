@@ -8,8 +8,9 @@ use crate::library::{Activity, Point};
 ///
 /// rubiTrack's own GPX export writes one `<trkseg>` per activity and
 /// positions to 8 decimal places. This does the same, so that induction's
-/// content hash of a file from here equals that of the same activity
-/// exported by rubiTrack.
+/// content hash of the track equals that of the same activity exported by
+/// rubiTrack. (That hash is of the positions, not of the file: `creator`
+/// and the extensions differ, and don't matter to it.)
 ///
 /// Heart rate, cadence, and temperature go in Garmin's TrackPointExtension,
 /// and power in a bare `<power>`, which is what other tools read.

@@ -49,7 +49,9 @@ struct Args {
     #[arg(required = true)]
     library: Option<PathBuf>,
 
-    /// Directory to write into
+    /// Directory to write into.
+    ///
+    /// It's made if it's missing.
     #[arg(required = true)]
     output: Option<PathBuf>,
 
@@ -75,6 +77,8 @@ struct Args {
     ///
     /// The page is DIR/rubitrack-export.1, with the same text as `--help`.
     /// DIR is made if it's missing.
+    ///
+    /// This can't be given with any other option or argument.
     #[arg(long, value_name = "DIR", exclusive = true)]
     man: Option<PathBuf>,
 }

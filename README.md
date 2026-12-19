@@ -4,7 +4,7 @@ rubitrack-export exports a rubiTrack library as one track file per activity (GPX
 
 - It reads the library directly, so rubiTrack doesn't need to be running (or even installed).
 - Every activity is exported, named by its rubiTrack UUID: those with a GPS track, those recorded indoors, and those entered by hand.
-- Track files carry heart rate, cadence, power, and temperature along with the positions.
+- Track files carry heart rate, cadence, and power along with the positions. (A GPX file has temperature too, and a TCX file has distance and speed in place of positions.)
 - The metadata has the activity type, equipment, tags, route, summary numbers, laps, and weather.
 - A second run writes only what's new or was edited in rubiTrack.
 - With `--prune`, the files of an activity deleted from rubiTrack are removed.
@@ -36,7 +36,7 @@ Either way it doesn't need rubiTrack, so it runs on whatever machine the library
 ## Running
 
 ```
-rubitrack-export <LIBRARY> <OUTPUT>
+rubitrack-export [OPTIONS] <LIBRARY> <OUTPUT>
 ```
 
 - LIBRARY: the rubiTrack library, eg: `Name.rubitrack6` (It's a bundle, so Finder shows it as a single file, but it's a directory.)
@@ -44,9 +44,9 @@ rubitrack-export <LIBRARY> <OUTPUT>
 - `--force`: write every track file again (Without it, files which are up to date are left alone. See "Running it again".)
 - `--prune`: delete the files of activities which are no longer in the library (Without it, they're listed and left alone. See "Activities deleted from rubiTrack".)
 - `--induction`: also write `induction.csv` and print the import command (See "Importing into induction".)
-- `--man <DIR>`: write the man page to `DIR/rubitrack-export.1`, and do nothing else (See "Documentation".)
+- `--man <DIR>`: write the man page to `DIR/rubitrack-export.1`, and do nothing else (`DIR` is created if it doesn't exist. It can't be given with any other option or argument. See "Documentation".)
 - `-h`, `--help`: print help (`-h` gives a summary, and `--help` the whole text.)
-- `-V`, `--version`: print the tool's version and the commit it was built from
+- `-V`, `--version`: print the tool's version and (when built from git) the commit it was built from
 
 Quit rubiTrack before running this, or point it at a copy of the library. It does work with rubiTrack open and idle (an export made that way was identical to one made with it closed). But if rubiTrack saves an edit or imports an activity during a run, the export could read a partially-written file.
 
@@ -66,17 +66,19 @@ rubitrack-export --man ~/.local/share/man/man1
 man rubitrack-export
 ```
 
+If `man rubitrack-export` doesn't find the page, `~/.local/share/man` isn't on its search path (`manpath` prints the path). Give `man` the file instead, eg: `man ~/.local/share/man/man1/rubitrack-export.1`.
+
 ## What gets written
 
 Each activity gets up to two files, both named by its UUID, and a row in `activities.csv`:
 
-- `<UUID>.json`: the metadata (Every activity has one.)
-- `<UUID>.gpx`: the track, if any of its points has a position
-- `<UUID>.tcx`: the track, if it has points but none has a position (eg: an indoor ride)
+- `<UUID>.json`: the metadata (Every exported activity has one.)
+- `<UUID>.gpx`: the track, if any of its points has a valid position
+- `<UUID>.tcx`: the track, if none of its points has a valid position (eg: an indoor ride)
 
-An activity with no track at all (eg: entered by hand) has the JSON file only.
+An activity with no track at all (eg: entered by hand) has the JSON file only. So does one whose track has no valid position and no time to give a TCX file.
 
-Everything is in SI units, as the library has it: metres, seconds, metres per second, watts, joules, and °C. Times are UTC.
+Measurements use SI units where rubiTrack does: metres, seconds, metres per second, watts, joules, and °C; calories are in kcal, rates in per-minute units (bpm, rpm, brpm), humidity in percent, and wind angle in degrees. Times are UTC.
 
 ## GPX files
 
@@ -86,7 +88,7 @@ A GPX file has one track with one segment:
 - `<name>`: the activity's location (rubiTrack has no separate title field.)
 - `<desc>`: the activity's notes
 - `<type>`: the display name of the activity type
-- Each point: latitude, longitude, elevation, and time (The elevation is rubiTrack's corrected altitude.)
+- Each point: latitude, longitude, elevation, and time (The elevation is rubiTrack's corrected altitude, falling back to the recorded altitude if there isn't one.)
 - Each point's `<extensions>`: heart rate, cadence, and temperature in Garmin's TrackPointExtension (`gpxtpx:hr`, `gpxtpx:cad`, `gpxtpx:atemp`), and power in `<power>`
 
 A channel is only written for the points which have it. Points without a position are left out of a GPX file.
@@ -96,7 +98,7 @@ A channel is only written for the points which have it. Points without a positio
 A TCX file holds an activity whose track has no positions, which GPX can't. It has one `<Lap>` with every point which has a time:
 
 - `Sport`: `Biking`, `Running`, or `Other`, picked from the name of the activity type (TCX only has those three. The real name is in the JSON.)
-- The lap: total time, total distance, calories, and the heart rate and cadence averages
+- The lap: total time, total distance, max speed, calories, average and max heart rate, and average cadence
 - Each point: time, distance, heart rate, cadence, and (in Garmin's ActivityExtension) speed and power
 - `<Notes>`: the activity's notes
 
@@ -104,7 +106,7 @@ rubiTrack's own laps aren't written into the TCX file. They're in the JSON.
 
 ## Metadata
 
-`<UUID>.json` is one object. A value the library doesn't have is left out, not written as null.
+`<UUID>.json` is one object. A value the library doesn't have is left out, not written as null (except `equipment` and `tags`, which are always present as lists, empty if none). For sensor and physiological metrics (heart rate, cadence, power, energy, calories, TRIMP, respiration rate, TSL, TI, and HRV), zero is treated as unrecorded and omitted. Numeric values are rounded to 3 decimal places.
 
 - `id`: the activity's UUID
 - `track_file`: the name of the GPX or TCX file (Left out if there's no track file.)
@@ -125,7 +127,7 @@ rubiTrack's own laps aren't written into the TCX file. They're in the JSON.
 - `weather`: `condition`, `temperature_c`, `humidity_percent`, `wind_speed_mps`, `wind_gust_mps`, `wind_angle_deg`, and `uv_index`
 - `laps`: a list, each with `number`, `track_start_index`, `track_end_index`, and the same summary numbers as the activity
 
-`activities.csv` has one row per activity, with the same values in columns: `id`, `track_file`, `metadata_file`, the text fields, the summary numbers, the weather (as `weather_condition`, `weather_temperature_c`, and so on), and `notes` last. Equipment and tags are joined with ", ". The laps aren't in the CSV.
+`activities.csv` has one row per exported activity, with the same values in columns: `id`, `track_file`, `metadata_file`, `start_time`, `time_zone`, the text fields (`activity_type`, `location`, `route`, `equipment`, `tags`, `city`, `region`, `country_code`), the summary numbers, the weather (as `weather_condition`, `weather_temperature_c`, and so on), and `notes` last. Equipment and tags are joined with ", ". `modified_time` and `laps` aren't in the CSV.
 
 The vendor doesn't document any of this. See "What was checked against rubiTrack" for which of these names were compared with what rubiTrack displays.
 
@@ -145,9 +147,10 @@ That means the metadata follows changes which don't touch an activity's record. 
 
 ## When to use --force
 
-With `--force` the date check is skipped: every track is read and every track file is written again, which takes as long as the first run. You'll want it in these cases:
+With `--force` the date check is skipped: every track is read and every track file is written again (counted under "written" rather than "written again"), which takes as long as the first run. You'll want it in these cases:
 
 - After upgrading to a version of this tool which writes track files differently (The old files look up to date, as only dates are compared.)
+- After renaming an activity type in rubiTrack, if you want the new name in the track files (The JSON files and both CSVs get the new name without it. But the rename doesn't seem to count as an edit of the activities, so the GPX `<type>` and TCX `Sport` keep the old one. Induction doesn't need this: the `activity_type` in `induction.csv` wins over the GPX `<type>`.)
 - After a track file was damaged or edited by hand (The edit makes the file newer than the activity, so it would never be replaced.)
 - If the modification times in the output directory can't be trusted, eg: after restoring it from a backup
 
@@ -155,7 +158,7 @@ To write a single activity again, delete its track file and run the tool without
 
 ## Activities deleted from rubiTrack
 
-When an activity is deleted from rubiTrack, its files are still in the output directory, and it no longer has a row in the CSV. The same goes for a track file whose activity lost its track in an edit. Each run lists these files.
+When an activity is deleted from rubiTrack, its files are still in the output directory, and it no longer has a row in the CSV. The same goes for a track file whose activity lost its track in an edit. Each run lists these files. (If an edit instead switches a track between GPX and TCX, the old file of the other format is removed automatically, even without `--prune`.)
 
 With `--prune` the run also deletes them. There are two limits on that, as deleting the wrong file would be a pain:
 
@@ -164,7 +167,7 @@ With `--prune` the run also deletes them. There are two limits on that, as delet
 
 ## Importing into induction
 
-With `--induction` the run also writes `induction.csv`, and ends by printing the command to import with:
+With `--induction` the run also writes `induction.csv`, and ends by printing the command to import with (including `--prune` if `--prune` was given here):
 
 ```
 induction import /path/to/output --join /path/to/output/induction.csv
@@ -179,6 +182,8 @@ induction import /path/to/output --join /path/to/output/induction.csv
 - `location`: the activity's location
 - `route`: the route name
 - `tags`: the tags, joined with ", "
+
+A cell which induction would read as something other than text is written as a JSON string. (eg: a route named `2024` is the cell `"""2024"""`, as induction would otherwise store it as a number.)
 
 Each column other than `filename` becomes a property in induction. So after import a filter like `equipment like "%Trail bike%"` or `route = "Loop"` works.
 
@@ -238,6 +243,8 @@ These weren't checked, as rubiTrack doesn't display them anywhere I could find:
 - `active_distance_m`: I believe it's the distance with the pauses taken out. In my library it's never more than `total_distance_m`, and the average speed is always this over `active_time_s`.
 - `wind_gust_mps`: I'm assuming the same unit as the wind speed.
 - `respiration_rate_brpm`: the library's number as it is.
+
+The rest aren't in either list: `max_speed_mps`, the heart rate, cadence, and power numbers, `hrv`, and the weather's temperature, humidity, wind angle, and UV index. Each is the library's field of the same name (eg: `nmaxHeartrate` for `max_heart_rate_bpm`), as it is.
 
 A few things the library has aren't exported, as I don't know what they mean well enough to name them: pedal balance, the best efforts, and a flag which mostly (but not always) marks an activity entered by hand.
 

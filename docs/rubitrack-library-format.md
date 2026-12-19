@@ -35,11 +35,11 @@ tar -xzf library.tar.gz --exclude='._*'
 `tools/rubitrack_decode.py` reads a library using only the Python standard library. It does not write to the library. It's the reader this document was worked out with. The exporter itself (`src/`) is a separate implementation in Rust.
 
 ```
-./rubitrack_decode.py LIBRARY summary
-./rubitrack_decode.py LIBRARY list
-./rubitrack_decode.py LIBRARY activity UUID
-./rubitrack_decode.py LIBRARY track UUID
-./rubitrack_decode.py LIBRARY file NAME
+tools/rubitrack_decode.py LIBRARY summary
+tools/rubitrack_decode.py LIBRARY list
+tools/rubitrack_decode.py LIBRARY activity UUID
+tools/rubitrack_decode.py LIBRARY track UUID
+tools/rubitrack_decode.py LIBRARY file NAME
 ```
 
 `LIBRARY` is the path to the `.rubitrack6` directory. `NAME` is a top-level file such as `core`, `athlete`, `equipment`, `preferences`, or `zdindex`. The script can also be imported as a module (`load_file`, `load_activity`, `load_track`).
@@ -58,7 +58,7 @@ Decoding rules:
 - **NSDate**: a float giving seconds since 2001-01-01 00:00:00 UTC. Add 978307200 to get a Unix timestamp.
 - **Time zones**: all timestamps are UTC. Each activity has a `timeZoneName` field containing an IANA time zone name for conversion to local time.
 - **NSDecimalNumber**: stored as class `NSDecimalNumberPlaceholder`. The value is `NS.mantissa` (a little-endian integer) multiplied by 10 to the power `NS.exponent`, negated if `NS.negative` is true. It appears in weather and athlete fields.
-- **Units**: SI throughout. Distances are in metres, durations in seconds, speeds in m/s, temperatures in °C, weights in kg, power in watts, and energy in joules. Calories are in kcal.
+- **Units**: mostly SI. Distances are in metres, durations in seconds, speeds in m/s, temperatures in °C, weights in kg, power in watts, and energy in joules. Calories are in kcal, rates are in per-minute units (bpm, rpm, breaths/min), humidity is in percent, and wind angle is in degrees.
 - **Custom classes**: `Activity`, `LapMetrics`, `TrackPoint`, `GeoCoordinate`, `Equipment`, and others. The reader script returns each as a dictionary with a `$class` key.
 - **Optional fields**: most fields can be null. Some fields exist only on records written by newer rubiTrack versions.
 
@@ -293,5 +293,5 @@ Checked on 2026-Dec-12 against one library of each version. All four were the sa
 - The bit meanings of `trackFlags`, `flags`, `importFlags`, and `pointFlags`.
 - The layout of `heatmapData`.
 - What `zdindex` basis 1 counts.
-- The unit of the weather wind speed fields and of equipment `initialDistance`.
+- The unit of weather `windGust` (`windSpeed` is confirmed as m/s) and of equipment `initialDistance` (and the other `initial*` offsets).
 - The structure of `events` and `segments` when they contain items.
